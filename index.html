@@ -97,7 +97,7 @@
   #questPanel .qText { color:#fff; }
   #questPanel .qProg { color:#9ad0ff; }
   #minimap {
-    position:fixed; top:98px; right:12px; width:116px; height:116px;
+    position:fixed; top:98px; right:12px; width:132px; height:84px;
     border:2px solid #486581; border-radius:6px; background:rgba(8,12,20,0.8);
     z-index:19; pointer-events:none; box-shadow:0 3px 10px rgba(0,0,0,0.6); image-rendering:pixelated;
   }
@@ -137,7 +137,7 @@
     🐾 <span id="compName">Begleiter</span> Lv. <span id="compLvl">1</span>
     <div id="compHpBar"><div id="compHpFill"></div></div>
   </div>
-  <canvas id="minimap" width="116" height="116"></canvas>
+  <canvas id="minimap" width="264" height="168" style="width:132px;height:84px"></canvas>
 </div>
 
 <div id="placeHint" class="hidden">📍 Blick-Richtung = Bauplatz &nbsp;·&nbsp; 👆 zum Platzieren &nbsp;·&nbsp; 🔨 zum Abbrechen</div>
@@ -1033,7 +1033,8 @@ function drawDetailedIsoTile(sx, sy, type, h, gx, gy){
   else if(type === 'path'){ topColor = '#a88458'; dirtLeft = '#57422f'; dirtRight = '#443324'; }
   else if(type === 'woodpath'){ topColor = '#b57942'; dirtLeft = '#6b431e'; dirtRight = '#523316'; }
 
-  ctx.fillStyle = topColor;
+  const tint = (hash(gx, gy) - 0.5) * 7;
+  ctx.fillStyle = shade(topColor, tint);
   ctx.beginPath();
   ctx.moveTo(sx, topY - HH); ctx.lineTo(sx + HW, topY); ctx.lineTo(sx, topY + HH); ctx.lineTo(sx - HW, topY);
   ctx.closePath(); ctx.fill();
@@ -1067,6 +1068,8 @@ function drawGroundDecor(d){
 function drawObject(o){
   const a = groundAnchor(o.gx, o.gy);
   if(o.type === 'tree'){
+    ctx.fillStyle = 'rgba(12, 26, 16, 0.18)';
+    ctx.beginPath(); ctx.ellipse(a.sx + 4, a.sy + 2, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
     if(o.sub === 'pine'){
       ctx.fillStyle = '#533824'; ctx.fillRect(a.sx - 3, a.sy - 16, 6, 16);
       const tiers = [{ y: -16, r: 18, h: 14, col: '#1e5f38' }, { y: -26, r: 14, h: 12, col: '#277847' }, { y: -35, r: 9, h: 12, col: '#349b5c' }];
@@ -1077,7 +1080,9 @@ function drawObject(o){
     } else if(o.sub === 'birch'){
       ctx.fillStyle = '#e8ecf1'; ctx.fillRect(a.sx - 3, a.sy - 30, 6, 30);
       ctx.fillStyle = '#2c3e50'; ctx.fillRect(a.sx - 3, a.sy - 22, 4, 2); ctx.fillRect(a.sx - 1, a.sy - 12, 4, 2);
-      ctx.fillStyle = '#6ab04c'; circle(a.sx, a.sy - 40, 18);
+      ctx.fillStyle = '#456b2d'; circle(a.sx, a.sy - 40, 19);
+      ctx.fillStyle = '#9ad35a'; circle(a.sx, a.sy - 41, 17);
+      ctx.fillStyle = '#b6e07a'; circle(a.sx - 6, a.sy - 46, 7);
     } else {
       ctx.fillStyle = '#5d4037'; ctx.fillRect(a.sx - 4, a.sy - 28, 8, 28);
       ctx.fillStyle = '#2e7d32'; circle(a.sx, a.sy - 42, 22);
@@ -1276,12 +1281,21 @@ function render(){
   ents.sort((a, b) => a.depth - b.depth);
   for(const e of ents) e.draw();
 
-  // 4. Glühwürmchen
+  // 4. Glühwürmchen (nur in der Dämmerung und nachts sichtbar)
+  const fireflyAlpha = 0.25 + 0.75 * nightFactor();
   for(const p of ambientParticles){
     p.phase += 0.03;
     const { sx, sy } = gridToScreenGround(p.x, p.y);
-    circle(sx + Math.cos(p.phase * 0.7) * 4, sy - p.z + Math.sin(p.phase) * 6, 1.5);
+    const fx = sx + Math.cos(p.phase * 0.7) * 4;
+    const fy = sy - p.z + Math.sin(p.phase) * 6;
+    ctx.globalAlpha = fireflyAlpha * (0.55 + 0.45 * Math.sin(p.phase * 2.3));
+    ctx.fillStyle = 'rgba(255, 244, 170, 1)';
+    circle(fx, fy, 1.7);
+    ctx.globalAlpha = fireflyAlpha * 0.22;
+    ctx.fillStyle = 'rgba(255, 240, 140, 1)';
+    circle(fx, fy, 4.2);
   }
+  ctx.globalAlpha = 1;
 
   // 5. Bauplatz
   if(placementMode){
@@ -1651,36 +1665,63 @@ function loadGame(){
    ============================================================ */
 const miniCanvas = document.getElementById('minimap');
 const miniCtx = miniCanvas.getContext('2d');
+const MINI_SCALE = 2.24;
+const MINI_OFFSET_Y = 22;
 const MINI_COLORS = {
   water:'#2b5f8f', hill:'#6b6152', path:'#9a8355', woodpath:'#7a5f3c', grass:'#3f7a3a'
 };
 let miniTimer = 0;
 
+function miniProject(gx, gy){
+  // Gleiche isometrische Projektion wie das Spielfeld: x = gx - gy, y = (gx + gy) / 2
+  const s = MINI_SCALE;
+  return { x: (gx - gy) * s + miniCanvas.width / 2, y: (gx + gy) * s * 0.5 + MINI_OFFSET_Y };
+}
+
 function drawMinimap(){
   if(!tiles.length) return;
-  const size = miniCanvas.width / WORLD_SIZE;
-  miniCtx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
+  const W = miniCanvas.width, H = miniCanvas.height;
+  miniCtx.setTransform(1, 0, 0, 1, 0, 0);
+  miniCtx.clearRect(0, 0, W, H);
+  miniCtx.fillStyle = 'rgba(6, 10, 18, 0.92)';
+  miniCtx.fillRect(0, 0, W, H);
+
+  // Gelände: gefüllte Rauten in derselben Ausrichtung wie das Spielfeld
+  miniCtx.save();
+  miniCtx.setTransform(MINI_SCALE, MINI_SCALE * 0.5, -MINI_SCALE, MINI_SCALE * 0.5,
+                       W / 2, MINI_OFFSET_Y);
   for(let gy = 0; gy < WORLD_SIZE; gy++){
     for(let gx = 0; gx < WORLD_SIZE; gx++){
       miniCtx.fillStyle = MINI_COLORS[tiles[gy][gx].type] || '#3f7a3a';
-      miniCtx.fillRect(Math.floor(gx * size), Math.floor(gy * size), Math.ceil(size), Math.ceil(size));
+      miniCtx.fillRect(gx, gy, 1.03, 1.03);
     }
   }
+  miniCtx.restore();
+
   miniCtx.fillStyle = '#ffb84d';
   for(const b of buildings){
-    miniCtx.fillRect(b.gx * size - 1, b.gy * size - 1, Math.max(3, size + 2), Math.max(3, size + 2));
+    const p = miniProject(b.gx, b.gy);
+    miniCtx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
   }
   if(companion){
+    const p = miniProject(companion.x, companion.y);
     miniCtx.fillStyle = '#7bed9f';
-    miniCtx.fillRect(companion.x * size - 1, companion.y * size - 1, 3, 3);
+    miniCtx.fillRect(p.x - 1, p.y - 1, 2.6, 2.6);
   }
+  const pp = miniProject(player.x, player.y);
   miniCtx.beginPath();
-  miniCtx.arc(player.x * size, player.y * size, 3, 0, Math.PI * 2);
+  miniCtx.arc(pp.x, pp.y, 3, 0, Math.PI * 2);
   miniCtx.fillStyle = '#e74c3c';
   miniCtx.fill();
   miniCtx.strokeStyle = '#ffffff';
-  miniCtx.lineWidth = 1;
+  miniCtx.lineWidth = 1.2;
   miniCtx.stroke();
+
+  // Norden ist oben wie auf dem Spielfeld
+  miniCtx.fillStyle = 'rgba(255,255,255,0.9)';
+  miniCtx.font = 'bold 10px sans-serif';
+  miniCtx.textAlign = 'center';
+  miniCtx.fillText('N', W / 2, 12);
 }
 
 /* ============================================================
