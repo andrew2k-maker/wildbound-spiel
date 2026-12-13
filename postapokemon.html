@@ -105,11 +105,16 @@
 /* ---------- POSTAPOKEMON: visuelles Upgrade ---------- */
 :root { color-scheme: dark; --glass:rgba(13,23,37,.78); --line:rgba(183,218,255,.22); --mint:#8ff0c5; --gold:#ffd98a; }
 html,body { font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:#07111d; }
+@media (max-width:900px), (prefers-reduced-motion: reduce) {
+  #charBadge,.resItem,#companionInfo,#questPanel,#minimap,#buildMenu,#settingsBox,#placeHint,#toast,#startOverlay { backdrop-filter:none !important; }
+}
+button { touch-action:manipulation; }
+#hpBar,#enBar,#compHpFill { will-change:width; }
 #hud { padding:clamp(10px,2vw,22px); gap:10px; }
 .hudTopBar { max-width:none; gap:12px; align-items:flex-start; }
 #charBadge,.resItem,#companionInfo,#questPanel {
   background:linear-gradient(145deg,rgba(17,34,51,.88),rgba(7,17,29,.78));
-  border:1px solid var(--line); border-radius:15px; backdrop-filter:blur(16px);
+  border:1px solid var(--line); border-radius:15px; backdrop-filter:blur(6px);
   box-shadow:0 12px 32px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08);
 }
 #charBadge { padding:8px 14px 8px 8px; gap:12px; }
@@ -127,18 +132,18 @@ html,body { font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSyst
 #companionInfo {padding:8px 12px;font-size:12px}
 #compHpBar {border:0;border-radius:99px;background:rgba(0,0,0,.4)}
 #compHpFill {border-radius:99px;background:linear-gradient(90deg,#65d99b,#b5f5b5)}
-#minimap {top:clamp(132px,16vh,174px);right:clamp(10px,2vw,22px);width:clamp(112px,15vw,164px);height:auto;aspect-ratio:264/168;border:1px solid rgba(190,224,255,.35);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.32);backdrop-filter:blur(10px)}
+#minimap {top:clamp(132px,16vh,174px);right:clamp(10px,2vw,22px);width:clamp(112px,15vw,164px);height:auto;aspect-ratio:264/168;border:1px solid rgba(190,224,255,.35);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.32);backdrop-filter:blur(4px)}
 #actionButtons {gap:clamp(8px,1.5vw,14px);bottom:calc(18px + env(safe-area-inset-bottom))}
 .actionBtn {width:clamp(48px,6vw,60px);height:clamp(48px,6vw,60px);border:1px solid rgba(226,245,255,.48);background:linear-gradient(145deg,rgba(28,54,76,.94),rgba(8,20,34,.94));box-shadow:0 10px 24px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.13);font-size:21px;transition:transform .15s,border-color .15s,filter .15s}
 .actionBtn:active {transform:translateY(2px) scale(.96);filter:brightness(1.25);background:rgba(57,111,125,.96)}
 #joystickLayer {opacity:.72}
 #joyBase {background:rgba(13,33,48,.48);border:1px solid rgba(174,235,222,.72);box-shadow:0 8px 26px rgba(0,0,0,.24);backdrop-filter:blur(8px)}
 #joyKnob {background:linear-gradient(145deg,#a4f5d6,#3aa78f);border:2px solid rgba(255,255,255,.8);box-shadow:0 5px 16px rgba(0,0,0,.28)}
-#buildMenu,#settingsBox {background:linear-gradient(145deg,rgba(19,39,57,.97),rgba(7,17,29,.97));border:1px solid rgba(167,220,218,.42);border-radius:18px;box-shadow:0 22px 60px rgba(0,0,0,.5);backdrop-filter:blur(18px)}
+#buildMenu,#settingsBox {background:linear-gradient(145deg,rgba(19,39,57,.97),rgba(7,17,29,.97));border:1px solid rgba(167,220,218,.42);border-radius:18px;box-shadow:0 22px 60px rgba(0,0,0,.5);backdrop-filter:blur(7px)}
 .buildOption {border:1px solid rgba(255,255,255,.16);border-radius:13px;background:rgba(255,255,255,.07);transition:background .15s,transform .15s}
 .buildOption:active {transform:scale(.96);background:rgba(143,240,197,.16)}
 #buildClose {border:0;border-radius:9px;background:#a94e60}
-#placeHint,#toast {background:rgba(8,20,32,.92);border:1px solid rgba(255,217,138,.55);border-radius:99px;box-shadow:0 10px 30px rgba(0,0,0,.3);backdrop-filter:blur(12px);padding:9px 16px}
+#placeHint,#toast {background:rgba(8,20,32,.92);border:1px solid rgba(255,217,138,.55);border-radius:99px;box-shadow:0 10px 30px rgba(0,0,0,.3);backdrop-filter:blur(5px);padding:9px 16px}
 #settingsModal {background:rgba(2,8,15,.72);backdrop-filter:blur(8px)}
 #settingsBox {width:min(360px,88vw);padding:24px;color:#f4fbff}
 #settingsBox h2 {font-size:19px;letter-spacing:.02em}
@@ -270,7 +275,7 @@ let cssW = window.innerWidth, cssH = window.innerHeight;
 
 function resize(){
   cssW = window.innerWidth; cssH = window.innerHeight;
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
   canvas.style.width = cssW + 'px';
@@ -285,7 +290,7 @@ const TILE_W = 64, TILE_H = 32;
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const CUBE_H = 24, HILL_H = 48, WATER_H = 8;
 const WORLD_SIZE = 54;
-const VIEW_RADIUS = 16;
+const VIEW_RADIUS = 12; // Weniger sichtbare Kacheln: deutlich geringere Canvas-Last
 
 const DIR_OFFSET = {
   S:  { gx: 1,  gy: 1 },
@@ -1379,13 +1384,12 @@ function render(){
   }
 
   // 6. Atmosphäre
-  drawCloudShadows();
+  // Leichte Atmosphäre ohne teure, pro Frame neu erzeugte Radialgradienten.
   drawLeaves();
   drawBirds();
 
   // 7. Nacht: Sterne und Abdunklung
   drawNightOverlay();
-  drawVignette();
 }
 
 /* ============================================================
@@ -1395,6 +1399,7 @@ const keys = {};
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys[k] = true;
+  if(k.startsWith('arrow') || k === ' ') e.preventDefault();
   if(k === 'e') doInteract();
   if(k === 'f') doAttack();
   if(k === 'b') toggleBuildMenu();
@@ -1853,7 +1858,7 @@ function drawCloudShadows(){
 
 const leafParticles = [];
 function updateLeaves(dt){
-  while(leafParticles.length < 16){
+  while(leafParticles.length < 8){
     leafParticles.push({
       x: Math.random() * cssW, y: Math.random() * cssH,
       vx: 10 + Math.random() * 16, vy: 14 + Math.random() * 22,
@@ -1983,14 +1988,16 @@ function update(dt){
 }
 
 let lastT = performance.now();
+let hudTimer = 0;
 function loop(now){
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   update(dt);
   updateLeaves(dt);
   updateBirds(dt);
-  render();
-  updateHUD();
+  if(!document.hidden) render();
+  hudTimer -= dt;
+  if(hudTimer <= 0){ hudTimer = 0.12; updateHUD(); }
   requestAnimationFrame(loop);
 }
 
