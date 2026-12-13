@@ -290,7 +290,7 @@ const TILE_W = 64, TILE_H = 32;
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const CUBE_H = 24, HILL_H = 48, WATER_H = 8;
 const WORLD_SIZE = 54;
-const VIEW_RADIUS = 13; // Größerer Sichtbereich: mehr Welt bleibt am Bildschirmrand sichtbar
+const VIEW_RADIUS = 30; // Großer Sicherheitsradius; Terrain wird zusätzlich exakt auf den Bildschirm gefiltert
 
 const DIR_OFFSET = {
   S:  { gx: 1,  gy: 1 },
@@ -1335,26 +1335,32 @@ function render(){
   const minGY = clamp(pgy - VIEW_RADIUS, 0, WORLD_SIZE - 1), maxGY = clamp(pgy + VIEW_RADIUS, 0, WORLD_SIZE - 1);
 
   // 1. Terrain: Sichtbare Kacheln nur neu zusammenstellen, wenn Ash ein Feld wechselt.
-  const cacheKey = pgx + ':' + pgy;
+  const cacheKey = pgx + ':' + pgy + ':' + cssW + ':' + cssH;
   if(cacheKey !== terrainCacheKey){
     terrainCacheKey = cacheKey;
     terrainCache.length = 0;
-    const r2 = VIEW_RADIUS * VIEW_RADIUS;
-    for(let gy = minGY; gy <= maxGY; gy++){
-      for(let gx = minGX; gx <= maxGX; gx++){
-        const dx = gx - player.x, dy = gy - player.y;
-        if(dx * dx + dy * dy > r2) continue;
+    // Sichtbereich anhand des tatsächlichen Bildschirms bestimmen.
+    // So werden auch die weit entfernten unteren/oberen Bildschirmränder gefüllt,
+    // ohne unnötige Kacheln außerhalb des sichtbaren Bildes zu zeichnen.
+    const padX = HW + 8, padY = HH + CUBE_H + 12;
+    for(let gy = 0; gy < WORLD_SIZE; gy++){
+      for(let gx = 0; gx < WORLD_SIZE; gx++){
+        const p = gridToScreenGround(gx, gy);
+        if(p.sx + HW < -padX || p.sx - HW > cssW + padX ||
+           p.sy + HH + CUBE_H < -padY || p.sy - HH > cssH + padY) continue;
         terrainCache.push({ gx, gy });
       }
     }
     terrainCache.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
 
-    // Statische Bodendekoration nur beim Wechsel der Spieler-Kachel neu filtern.
+    // Bodendekoration ebenfalls nach dem sichtbaren Bildschirmbereich filtern.
     decorCache.length = 0;
     for(let i = 0; i < groundDecor.length; i++){
       const d = groundDecor[i];
-      const dx = d.gx - player.x, dy = d.gy - player.y;
-      if(dx * dx + dy * dy <= r2) decorCache.push(d);
+      const p = gridToScreenGround(d.gx, d.gy);
+      if(p.sx < -padX || p.sx > cssW + padX ||
+         p.sy < -padY || p.sy > cssH + padY) continue;
+      decorCache.push(d);
     }
   }
   for(let i = 0; i < terrainCache.length; i++){
