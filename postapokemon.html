@@ -365,6 +365,7 @@ const WORLD_CHUNK_RADIUS = 2;
 let generatedWorldChunks = new Set();
 let activeWorldChunks = new Set();
 let savedWorldChunks = new Map();
+let savedCreatureChunks = new Map();
 let lastChunkCenterX = NaN, lastChunkCenterY = NaN;
 let infiniteTileRows = new Map();
 function proceduralTerrainType(gx, gy){
@@ -445,6 +446,26 @@ function ensureWorldChunks(){
         }
       }
     }
+  }
+
+  // Tiere aus neu geladenen Chunks wieder aktivieren.
+  for(const key of wanted){
+    const sleeping = savedCreatureChunks.get(key);
+    if(sleeping){ creatures.push(...sleeping); savedCreatureChunks.delete(key); }
+  }
+  // Wilde Tiere entfernter Chunks pausieren und aus dem aktiven RAM nehmen.
+  const sleepingByChunk = new Map();
+  creatures = creatures.filter(c => {
+    if(c.tamed) return true;
+    const key = Math.floor(c.x / WORLD_CHUNK_SIZE) + ':' + Math.floor(c.y / WORLD_CHUNK_SIZE);
+    if(wanted.has(key)) return true;
+    if(!sleepingByChunk.has(key)) sleepingByChunk.set(key, []);
+    sleepingByChunk.get(key).push(c);
+    return false;
+  });
+  for(const [key, list] of sleepingByChunk){
+    const old = savedCreatureChunks.get(key) || [];
+    savedCreatureChunks.set(key, old.concat(list));
   }
 
   // Entfernte prozedurale Chunks sichern und ihre Objekte aus dem RAM nehmen.
@@ -642,8 +663,8 @@ function spawnAnimal(speciesKey){
   const spec = ANIMAL_SPECIES[speciesKey];
   let gx, gy, tries = 0;
   do{
-    gx = Math.random() * WORLD_SIZE;
-    gy = Math.random() * WORLD_SIZE;
+    gx = player.x + (Math.random() * 2 - 1) * WORLD_CHUNK_SIZE * 1.8;
+    gy = player.y + (Math.random() * 2 - 1) * WORLD_CHUNK_SIZE * 1.8;
     tries++;
   } while((Math.hypot(gx - player.x, gy - player.y) < 7 || !walkable(Math.floor(gx), Math.floor(gy), spec.canSwim)) && tries < 200);
 
@@ -687,8 +708,8 @@ function moveAnimal(c, tx, ty, speed, dt){
   dx /= dist; dy /= dist;
   c.dir = dx < 0 ? 'W' : 'E';
 
-  const nx = clamp(c.x + dx * speed * dt, 0.5, WORLD_SIZE - 1.5);
-  const ny = clamp(c.y + dy * speed * dt, 0.5, WORLD_SIZE - 1.5);
+  const nx = c.x + dx * speed * dt;
+  const ny = c.y + dy * speed * dt;
   if(walkable(Math.round(nx), Math.round(c.y), c.canSwim)) c.x = nx;
   if(walkable(Math.round(c.x), Math.round(ny), c.canSwim)) c.y = ny;
   c.animT += dt;
@@ -750,7 +771,7 @@ function updateCreatures(dt){
     } else {
       c.wanderTimer -= dt;
       if(!c.wanderTarget || c.wanderTimer <= 0){
-        c.wanderTarget = { x: clamp(c.x + (Math.random() * 8 - 4), 1, WORLD_SIZE - 2), y: clamp(c.y + (Math.random() * 8 - 4), 1, WORLD_SIZE - 2) };
+        c.wanderTarget = { x: c.x + (Math.random() * 8 - 4), y: c.y + (Math.random() * 8 - 4) };
         c.wanderTimer = 2 + Math.random() * 4;
       }
       const dd = Math.hypot(c.wanderTarget.x - c.x, c.wanderTarget.y - c.y);
@@ -1833,6 +1854,7 @@ function buildSave(){
     nightsSurvived: nightsSurvived,
     generatedWorldChunks: Array.from(generatedWorldChunks),
     savedWorldChunks: Array.from(savedWorldChunks.entries()),
+    savedCreatureChunks: Array.from(savedCreatureChunks.entries()),
     creatures: creatures.map(c => ({
       id: c.id, species: c.species, x: c.x, y: c.y,
       hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, level: c.level || 1
@@ -1898,6 +1920,7 @@ function loadGame(){
     generatedWorldChunks = new Set(s.generatedWorldChunks || []);
     activeWorldChunks = new Set();
     savedWorldChunks = new Map(s.savedWorldChunks || []);
+    savedCreatureChunks = new Map(s.savedCreatureChunks || []);
     lastChunkCenterX = NaN; lastChunkCenterY = NaN;
     installInfiniteTileGrid();
     ensureWorldChunks();
@@ -1919,6 +1942,7 @@ function loadGame(){
         dir: Math.random() < 0.5 ? 'E' : 'W'
       };
     });
+    // Ältere Spielstände ohne Chunk-Tierspeicher bleiben kompatibel.
     companion = s.companionId ? creatures.find(c => c.id === s.companionId && c.tamed) : null;
     if(!companion) companion = creatures.find(c => c.tamed) || null;
     return true;
