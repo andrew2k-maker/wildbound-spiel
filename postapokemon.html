@@ -1546,63 +1546,41 @@ function drawBuilding(b){
 }
 
 function drawAshPlayer(p){
-  const gx = Math.round(p.x), gy = Math.round(p.y);
-  const { sx, sy } = gridToScreenGround(p.x, p.y);
-  const h = tileHeight(tiles[gy][gx].type);
-  const groundY = sy - h;
-
-  ctx.fillStyle = 'rgba(10,20,30,0.45)';
-  ctx.beginPath(); ctx.ellipse(sx, groundY + 2, 13, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.save();
-  const isMoving = p.walking;
-  const stepOffsetL = isMoving ? Math.sin(p.animT * 14) * 4 : 0;
-  const stepOffsetR = isMoving ? -Math.sin(p.animT * 14) * 4 : 0;
-  const bobY = isMoving ? Math.abs(Math.cos(p.animT * 14)) * 2 : 0;
-
-  const isWest = p.dir === 'W' || p.dir === 'NW' || p.dir === 'SW';
-  const flip = isWest ? -1 : 1;
-  ctx.translate(sx, 0); ctx.scale(flip, 1); ctx.translate(-sx, 0);
-
-  const isBack = p.dir === 'N' || p.dir === 'NW' || p.dir === 'NE';
-  const py = groundY - bobY;
-
-  // Kleidung & Körper
-  ctx.fillStyle = '#2c436d';
-  ctx.fillRect(sx - 7, py - 14 + stepOffsetL, 5, 9 - stepOffsetL);
-  ctx.fillRect(sx + 2, py - 14 + stepOffsetR, 5, 9 - stepOffsetR);
-  ctx.fillStyle = '#d32f2f';
-  ctx.fillRect(sx - 8, py - 5 + stepOffsetL, 6, 4); ctx.fillRect(sx + 2, py - 5 + stepOffsetR, 6, 4);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(sx - 8, py - 2 + stepOffsetL, 6, 2); ctx.fillRect(sx + 2, py - 2 + stepOffsetR, 6, 2);
-
-  ctx.fillStyle = '#2962ff'; ctx.fillRect(sx - 8, py - 30, 16, 17);
-  if(!isBack){
-    ctx.fillStyle = '#f5f6fa'; ctx.fillRect(sx - 2, py - 29, 4, 15);
-    ctx.fillStyle = '#ffb300'; ctx.fillRect(sx - 8, py - 17, 16, 2);
-  }
-
-  // Kopf & Mütze
-  ctx.fillStyle = '#ffd1a4'; ctx.fillRect(sx - 7, py - 43, 14, 13);
-  ctx.fillStyle = '#1c1e24';
-  if(isBack){ ctx.fillRect(sx - 8, py - 43, 16, 10); }
-  else { ctx.fillRect(sx - 8, py - 40, 3, 7); ctx.fillRect(sx + 5, py - 40, 3, 7); }
-
-  ctx.fillStyle = '#d32f2f'; ctx.fillRect(sx - 8, py - 48, 16, 7);
-  if(!isBack){
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 4, py - 47, 8, 5);
-    ctx.fillStyle = '#b71c1c'; ctx.fillRect(sx - 2, py - 41, 11, 3);
-  }
+  const gx=Math.max(0,Math.min(tiles[0].length-1,Math.round(p.x))),gy=Math.max(0,Math.min(tiles.length-1,Math.round(p.y)));
+  const {sx,sy}=gridToScreenGround(p.x,p.y),groundY=sy-tileHeight(tiles[gy][gx].type);
+  const moving=!!p.walking,phase=(p.animT||0)*13.5;
+  const stride=moving?Math.sin(phase)*3.2:0,bob=moving?Math.abs(Math.cos(phase))*1.8:0,py=groundY-bob;
+  const west=['W','NW','SW'].includes(p.dir),back=['N','NW','NE'].includes(p.dir),flip=west?-1:1;
+  // Weicher Bodenschatten bleibt unabhängig von der Laufanimation am Boden.
+  ctx.fillStyle='rgba(12,25,30,.32)';ctx.beginPath();ctx.ellipse(sx+2,groundY+2,13,5.5,0,0,Math.PI*2);ctx.fill();
+  ctx.save();ctx.translate(sx,0);ctx.scale(flip,1);ctx.translate(-sx,0);
+  // Rucksack und Beine mit dunkler Bilderbuch-Kontur.
+  ctx.lineWidth=1.5;ctx.strokeStyle='#263a42';ctx.lineJoin='round';
+  ctx.fillStyle='#9b5638';ctx.beginPath();ctx.roundRect(sx-9,py-29,7,14,3);ctx.fill();ctx.stroke();
+  const leg=(x,off)=>{ctx.fillStyle='#344b68';ctx.beginPath();ctx.roundRect(x,py-15+off,5,11,2);ctx.fill();ctx.stroke();ctx.fillStyle='#8c4c35';ctx.beginPath();ctx.ellipse(x+2,py-3+off,4,2.4,0,0,Math.PI*2);ctx.fill();ctx.stroke();};
+  leg(sx-6,stride);leg(sx+2,-stride);
+  // Jacke als gerundete Silhouette, mit heller Schulterkante.
+  ctx.fillStyle='#3474c5';ctx.beginPath();ctx.roundRect(sx-8,py-32,16,19,5);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(190,222,255,.7)';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(sx-5,py-28);ctx.lineTo(sx-5,py-17);ctx.stroke();
+  ctx.fillStyle='#e7e1d0';ctx.fillRect(sx-1,py-29,3,14);
+  // Arme schwingen gegenläufig zu den Beinen.
+  const arm=(x,off)=>{ctx.save();ctx.translate(x,py-27);ctx.rotate(off*.055);ctx.fillStyle='#e8b58c';ctx.beginPath();ctx.roundRect(-2,0,4,12,2);ctx.fill();ctx.stroke();ctx.restore();};
+  arm(sx-9,-stride);arm(sx+9,stride);
+  // Hals, Kopf, Ohren und markante rote Kappe.
+  ctx.fillStyle='#d99a70';ctx.beginPath();ctx.roundRect(sx-3,py-36,6,6,2);ctx.fill();
+  ctx.fillStyle='#edb98e';ctx.beginPath();ctx.ellipse(sx,py-42,7.2,8.5,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  if(!back){ctx.fillStyle='#573a32';ctx.beginPath();ctx.ellipse(sx+3,py-42,1.1,1.5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff0d6';ctx.beginPath();ctx.ellipse(sx+4.4,py-44,1.1,.7,0,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#49372e';ctx.beginPath();ctx.ellipse(sx,py-48,8,3.8,0,Math.PI,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#d94b43';ctx.beginPath();ctx.roundRect(sx-8,py-50,16,5,2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#f6d8b8';ctx.beginPath();ctx.roundRect(sx-3,py-49,6,3,1);ctx.fill();
   ctx.restore();
-
-  if(attackAnimT > 0){
-    ctx.save();
-    ctx.strokeStyle = '#5dade2'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(sx + flip * 18, groundY - 26, 18, -0.6, 0.9); ctx.stroke();
-    ctx.restore();
+  if(attackAnimT>0){
+    const t=Math.min(1,attackAnimT/.22);
+    ctx.save();ctx.globalAlpha=.8*t;ctx.strokeStyle='#d8f4ff';ctx.lineWidth=3.5;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(sx+flip*15,groundY-24,23,-1.05,.55);ctx.stroke();
+    ctx.strokeStyle='rgba(92,190,224,.8)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(sx+flip*15,groundY-24,27,-1.05,.25);ctx.stroke();ctx.restore();
   }
 }
-
 function drawIsoCube(sx, sy, baseColor, h){
   const top = shade(baseColor, 22), left = shade(baseColor, -26), right = shade(baseColor, -11);
   const topY = sy - h;
