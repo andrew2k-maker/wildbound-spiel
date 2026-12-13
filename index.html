@@ -290,6 +290,41 @@ function tileHeight(type){
   if(type === 'water') return WATER_H;
   return CUBE_H;
 }
+
+function findSpawnTile(preferX, preferY){
+  const cx = (typeof preferX === 'number') ? preferX : WORLD_SIZE / 2;
+  const cy = (typeof preferY === 'number') ? preferY : WORLD_SIZE / 2;
+  let best = null, bestD = Infinity;
+  for(let gy = 1; gy < WORLD_SIZE - 1; gy++){
+    for(let gx = 1; gx < WORLD_SIZE - 1; gx++){
+      const t = tiles[gy][gx].type;
+      if(t !== 'grass' && t !== 'path' && t !== 'woodpath') continue;
+      if(objects.some(o => o.gx === gx && o.gy === gy && o.hp > 0)) continue;
+      if(buildings.some(b => b.gx === gx && b.gy === gy)) continue;
+      const d = Math.hypot(gx - cx, gy - cy);
+      if(d < bestD){ bestD = d; best = { x: gx + 0.5, y: gy + 0.5 }; }
+    }
+  }
+  if(!best){
+    for(let gy = 1; gy < WORLD_SIZE - 1; gy++){
+      for(let gx = 1; gx < WORLD_SIZE - 1; gx++){
+        if(tiles[gy][gx].type === 'water') continue;
+        return { x: gx + 0.5, y: gy + 0.5 };
+      }
+    }
+  }
+  return best || { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 };
+}
+
+function placePlayerAtSpawn(nearX, nearY){
+  const gx = Math.round(player.x), gy = Math.round(player.y);
+  if(gx >= 0 && gy >= 0 && gx < WORLD_SIZE && gy < WORLD_SIZE && walkable(gx, gy)){
+    return; // steht schon auf begehbarem Land
+  }
+  const s = findSpawnTile(typeof nearX === 'number' ? nearX : player.x, typeof nearY === 'number' ? nearY : player.y);
+  player.x = s.x; player.y = s.y;
+}
+
 function walkable(gx, gy, canSwim = false){
   if(gx < 0 || gy < 0 || gx >= WORLD_SIZE || gy >= WORLD_SIZE) return false;
   if(tiles[gy][gx].type === 'water' && !canSwim) return false;
@@ -597,7 +632,8 @@ function onPlayerDeath(){
     player.x = shelter.gx + 0.5; player.y = shelter.gy + 0.5;
     showToast('Besiegt! Du erwachst in deiner Hütte...');
   } else {
-    player.x = WORLD_SIZE / 2; player.y = WORLD_SIZE / 2;
+    const s = findSpawnTile(WORLD_SIZE / 2, WORLD_SIZE / 2);
+    player.x = s.x; player.y = s.y;
     showToast('Besiegt! Du erwachst im Lager...');
   }
   player.wood = Math.floor(player.wood * 0.5);
@@ -967,13 +1003,21 @@ function drawDetailedIsoTile(sx, sy, type, h, gx, gy){
   if(type === 'water'){
     const time = Date.now() / 350;
     const wave = Math.sin(time + gx * 0.8 + gy * 0.8) * 1.5;
-    ctx.fillStyle = '#2b7ec9';
+    ctx.fillStyle = mixHex('#0d1b3a', '#2b7ec9', 1 - nightFactor() * 0.7);
     ctx.beginPath();
     ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx + HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.lineTo(sx - HW, topY + wave);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(180, 235, 255, 0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
     ctx.fillRect(sx - 4, topY + wave - 2, 8, 2); ctx.fillRect(sx + 8, topY + wave + 2, 6, 2);
+
+    // Uferschaum an Landgrenzen
+    const isLand = (x, y) => (x >= 0 && y >= 0 && x < WORLD_SIZE && y < WORLD_SIZE) && tiles[y][x].type !== 'water';
+    ctx.strokeStyle = 'rgba(235, 250, 255, 0.75)'; ctx.lineWidth = 2;
+    if(isLand(gx - 1, gy)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx - HW, topY + wave); ctx.stroke(); }
+    if(isLand(gx + 1, gy)){ ctx.beginPath(); ctx.moveTo(sx + HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
+    if(isLand(gx, gy - 1)){ ctx.beginPath(); ctx.moveTo(sx - HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
+    if(isLand(gx, gy + 1)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx + HW, topY + wave); ctx.stroke(); }
     return;
   }
 
@@ -1244,8 +1288,14 @@ function render(){
     }
   }
 
-  // 6. Nacht: Sterne und Abdunklung
+  // 6. Atmosphäre
+  drawCloudShadows();
+  drawLeaves();
+  drawBirds();
+
+  // 7. Nacht: Sterne und Abdunklung
   drawNightOverlay();
+  drawVignette();
 }
 
 /* ============================================================
@@ -1655,6 +1705,8 @@ function resetProgress(){
   companion = null;
   questIndex = 0; nightsSurvived = 0; prevNight = 0;
   worldTime = 0.27;
+  const sp = findSpawnTile(WORLD_SIZE / 2, WORLD_SIZE / 2);
+  player.x = sp.x; player.y = sp.y;
   updateHUD();
 }
 
@@ -1662,6 +1714,88 @@ function startButtonText(){
   const btn = document.getElementById('startBtn');
   if(!btn) return;
   btn.textContent = hasSave() ? 'Weiterspielen ▶' : 'Wildnis betreten 🌲';
+}
+
+
+/* ============================================================
+   ATMOSPHÄRE: WOLKENSCHATTEN, BLÄTTER, VÖGEL, VIGNETTE
+   ============================================================ */
+function drawCloudShadows(){
+  const t = Date.now() / 1000;
+  for(let i = 0; i < 3; i++){
+    const x = ((t * 16 + i * 640) % (cssW + 700)) - 350;
+    const y = cssH * (0.22 + 0.26 * i) + Math.sin(t * 0.12 + i * 2) * 26;
+    const r = 190 + i * 70;
+    const g = ctx.createRadialGradient(x, y, r * 0.15, x, y, r);
+    g.addColorStop(0, 'rgba(12, 24, 38, 0.14)');
+    g.addColorStop(1, 'rgba(12, 24, 38, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+const leafParticles = [];
+function updateLeaves(dt){
+  while(leafParticles.length < 16){
+    leafParticles.push({
+      x: Math.random() * cssW, y: Math.random() * cssH,
+      vx: 10 + Math.random() * 16, vy: 14 + Math.random() * 22,
+      rot: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 2.4,
+      tone: Math.random() < 0.5 ? 'rgba(200,227,90,0.8)' : 'rgba(143,206,75,0.8)'
+    });
+  }
+  for(const l of leafParticles){
+    l.x += l.vx * dt; l.y += l.vy * dt; l.rot += l.spin * dt;
+    if(l.y > cssH + 12 || l.x > cssW + 12){
+      l.y = -12; l.x = Math.random() * cssW;
+    }
+  }
+}
+function drawLeaves(){
+  for(const l of leafParticles){
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
+    ctx.fillStyle = l.tone;
+    ctx.fillRect(-2.5, -1.2, 5, 2.4);
+    ctx.restore();
+  }
+}
+
+const birdFlock = [];
+let birdTimer = 6;
+function updateBirds(dt){
+  birdTimer -= dt;
+  if(birdTimer <= 0){
+    birdTimer = 14 + Math.random() * 20;
+    const baseY = cssH * (0.12 + Math.random() * 0.2);
+    for(let i = 0; i < 3 + Math.floor(Math.random() * 4); i++){
+      birdFlock.push({ x: -40 - i * 26, y: baseY + (Math.random() - 0.5) * 40, v: 55 + Math.random() * 25, ph: Math.random() * 6 });
+    }
+  }
+  for(let i = birdFlock.length - 1; i >= 0; i--){
+    const b = birdFlock[i];
+    b.x += b.v * dt;
+    if(b.x > cssW + 60) birdFlock.splice(i, 1);
+  }
+}
+function drawBirds(){
+  const t = Date.now() / 160;
+  ctx.strokeStyle = 'rgba(25, 35, 50, 0.55)'; ctx.lineWidth = 1.6;
+  for(const b of birdFlock){
+    const f = Math.sin(t + b.ph) * 4;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 6, b.y + f);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(b.x + 6, b.y + f);
+    ctx.stroke();
+  }
+}
+
+function drawVignette(){
+  const g = ctx.createRadialGradient(cssW / 2, cssH / 2, Math.min(cssW, cssH) * 0.32,
+                                     cssW / 2, cssH / 2, Math.max(cssW, cssH) * 0.78);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.38)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, cssW, cssH);
 }
 
 /* ============================================================
@@ -1736,6 +1870,8 @@ function loop(now){
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   update(dt);
+  updateLeaves(dt);
+  updateBirds(dt);
   render();
   updateHUD();
   requestAnimationFrame(loop);
@@ -1746,6 +1882,7 @@ function init(){
     genWorld();
     spawnAllAnimals();
   }
+  placePlayerAtSpawn(WORLD_SIZE / 2, WORLD_SIZE / 2);
   startButtonText();
   updateHUD();
   drawMinimap();
