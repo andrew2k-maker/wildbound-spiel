@@ -1515,6 +1515,54 @@ function queueRenderEntity(type, entity, depth){
 }
 function compareRenderEntities(a, b){ return a.depth - b.depth; }
 
+function drawWeatherAtmosphere(){
+  const t=performance.now()*.001,n=nightFactor();
+  // Morgendunst: zwei langsam driftende, transparente Nebelbänke.
+  const dawn=clamp(1-Math.abs(worldTime-.25)*9,0,1);
+  if(dawn>.02){
+    ctx.save();
+    for(let i=0;i<3;i++){
+      const x=((t*7+i*cssW*.43)%(cssW*1.5))-cssW*.2;
+      const y=cssH*(.48+i*.16)+Math.sin(t*.18+i)*9;
+      const g=ctx.createRadialGradient(x,y,4,x,y,cssW*.24);
+      g.addColorStop(0,'rgba(215,232,218,'+(dawn*.10)+')');
+      g.addColorStop(1,'rgba(215,232,218,0)');
+      ctx.fillStyle=g;ctx.fillRect(x-cssW*.24,y-cssH*.035,cssW*.48,cssH*.07);
+    }
+    ctx.restore();
+  }
+  // Regen ist rein visuell und wird aus Zeit/Position abgeleitet: keine Partikelliste.
+  const rain=clamp((Math.sin(t*.035+1.4)+.15)*.34,0,.42);
+  if(rain>.025){
+    ctx.save();ctx.globalAlpha=rain;
+    ctx.strokeStyle='rgba(204,231,245,.72)';ctx.lineWidth=1;
+    for(let i=0;i<72;i++){
+      const x=(i*97+t*115*(1+(i%4)*.08))%(cssW+20)-10;
+      const y=(i*53+t*245)%(cssH+24)-12;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y+11);ctx.stroke();
+    }
+    // Kleine Pfützenringe an wenigen stabilen Bildschirmpositionen.
+    ctx.strokeStyle='rgba(210,238,245,.38)';ctx.lineWidth=1;
+    for(let i=0;i<7;i++){
+      const x=(i*137+Math.sin(t*.7+i)*16)%cssW;
+      const y=cssH*(.35+(i%4)*.14);
+      const phase=(t*1.1+i*1.7)%1;
+      ctx.beginPath();ctx.ellipse(x,y,2+phase*8,1+phase*3,0,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Glühwürmchen werden nachts etwas heller; das vorhandene Feld bleibt erhalten.
+  if(n>.48){
+    ctx.save();ctx.globalAlpha=.12*n;
+    for(let i=0;i<9;i++){
+      const x=(i*113+t*5*(i%2?1:-1)+cssW)%cssW;
+      const y=cssH*(.35+(i*37%50)/100);
+      ctx.fillStyle='#d9f59b';ctx.beginPath();ctx.arc(x,y,2.2+Math.sin(t*2+i)*.6,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
 function drawCloudShadows(){
   const t=performance.now()*.000012;
   ctx.save();
@@ -1657,6 +1705,7 @@ function render(){
   drawLeaves();
   drawBirds();
   drawCloudShadows();
+  drawWeatherAtmosphere();
 
   // 7. Nacht: Sterne und Abdunklung
   drawNightOverlay();
