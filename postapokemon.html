@@ -289,7 +289,7 @@ resize();
 const TILE_W = 64, TILE_H = 32;
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const CUBE_H = 24, HILL_H = 48, WATER_H = 8;
-const WORLD_SIZE = 54;
+const WORLD_SIZE = 108; // Vierfache Kartenfläche: deutlich längere Erkundung ohne Weltkante
 const VIEW_RADIUS = 30; // Großer Sicherheitsradius; Terrain wird zusätzlich exakt auf den Bildschirm gefiltert
 
 const DIR_OFFSET = {
@@ -1755,11 +1755,33 @@ function loadGame(){
     if(!s || s.v !== 1 || !s.tiles || !s.player) return false;
 
     seedVal = typeof s.seedVal === 'number' ? s.seedVal : seedVal;
-    tiles = s.tiles;
-    objects = s.objects || [];
-    buildings = s.buildings || [];
-    groundDecor = s.groundDecor || [];
+    const savedTiles = s.tiles;
+    const savedSize = savedTiles.length;
+    const worldOffset = Math.max(0, Math.floor((WORLD_SIZE - savedSize) / 2));
+    if(savedSize < WORLD_SIZE){
+      // Alte Spielstände in die Mitte der größeren Welt übernehmen.
+      // Fortschritt, Gebäude und erkundetes Gelände bleiben erhalten.
+      genWorld();
+      const insideOldWorld = e => e.gx >= worldOffset && e.gy >= worldOffset &&
+        e.gx < worldOffset + savedSize && e.gy < worldOffset + savedSize;
+      objects = objects.filter(o => !insideOldWorld(o));
+      groundDecor = groundDecor.filter(d => !insideOldWorld(d));
+      for(let gy = 0; gy < savedSize; gy++){
+        for(let gx = 0; gx < savedSize; gx++){
+          tiles[gy + worldOffset][gx + worldOffset] = savedTiles[gy][gx];
+        }
+      }
+      objects.push(...(s.objects || []).map(o => ({...o, gx: o.gx + worldOffset, gy: o.gy + worldOffset})));
+      buildings = (s.buildings || []).map(b => ({...b, gx: b.gx + worldOffset, gy: b.gy + worldOffset}));
+      groundDecor.push(...(s.groundDecor || []).map(d => ({...d, gx: d.gx + worldOffset, gy: d.gy + worldOffset})));
+    } else {
+      tiles = savedTiles;
+      objects = s.objects || [];
+      buildings = s.buildings || [];
+      groundDecor = s.groundDecor || [];
+    }
     Object.assign(player, s.player);
+    player.x += worldOffset; player.y += worldOffset;
     worldTime = typeof s.worldTime === 'number' ? s.worldTime : 0.27;
     questIndex = s.questIndex | 0;
     nightsSurvived = s.nightsSurvived | 0;
@@ -1769,7 +1791,7 @@ function loadGame(){
       return {
         id: c.id || Math.random().toString(36).slice(2),
         species: c.species, name: spec.name,
-        x: c.x, y: c.y, hp: c.hp, maxHp: c.maxHp || spec.hp,
+        x: c.x + worldOffset, y: c.y + worldOffset, hp: c.hp, maxHp: c.maxHp || spec.hp,
         level: c.level || 1, xp: 0, xpNext: 20,
         state: 'wander', wanderTarget: null, wanderTimer: 0,
         atkCd: 0, tamed: !!c.tamed,
