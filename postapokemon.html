@@ -1361,7 +1361,8 @@ function drawObject(o){
     ctx.fillStyle=trunk;ctx.beginPath();ctx.moveTo(sx-4,gy-2);ctx.lineTo(sx-3,gy-31);ctx.lineTo(sx+3,gy-33);ctx.lineTo(sx+5,gy-2);ctx.closePath();ctx.fill();
     ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx-2,gy-28);ctx.lineTo(sx-1,gy-5);ctx.stroke();
     ctx.strokeStyle=trunk;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx-2,gy-3);ctx.lineTo(sx-8,gy);ctx.moveTo(sx+2,gy-3);ctx.lineTo(sx+8,gy);ctx.stroke();
-    const shake=(o.shakeT||0)>0?Math.sin(performance.now()/24)*Math.min(.13,o.shakeT*.42):0;
+    const shakeAge=(performance.now()-(o.lastHit||0))/1000;
+    const shake=shakeAge>=0&&shakeAge<.32?Math.sin(performance.now()/24)*(.32-shakeAge)*.4:0;
     ctx.save();ctx.translate(sx,gy-31);ctx.rotate(wind*.018+shake);
     if(o.sub==='pine'){
       for(let n=0;n<3;n++){const y=-n*12,r=19-n*4;
