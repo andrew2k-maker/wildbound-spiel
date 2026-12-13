@@ -1170,7 +1170,8 @@ function drawDetailedCreature(c){
   const {sx,sy}=gridToScreenGround(c.x,c.y),groundY=sy-tileHeight(tiles[gy][gx].type);
   const swimming=tiles[gy][gx].type==='water'&&c.canSwim;
   const k=c.species,flash=c.hitFlash>0,phase=(c.animT||0)*11;
-  const gait=Math.sin(phase),bob=(k==='rabbit'||k==='frog')?Math.abs(gait)*3:(c.moving?Math.abs(gait)*1.1:0);
+  const gait=Math.sin(phase),moving=c.state==='chase'||c.state==='flee'||!!c.tamed;
+  const bob=moving?((k==='rabbit'||k==='frog')?Math.abs(gait)*3:Math.abs(gait)*.8):0;
   const py=groundY-bob,dir=c.dir||'E',flip=['W','NW','SW'].includes(dir)?-1:1;
   const palette={
     wolf:['#8999a6','#536777'],shepherd:['#c99a58','#684a36'],fox:['#e78338','#fff0d6'],boar:['#795244','#4b302b'],
@@ -1200,7 +1201,7 @@ function drawDetailedCreature(c){
   const legCount=(k==='eagle'||k==='owl'||k==='duck'||k==='frog')?2:4;
   if(legCount===4){
     const legXs=[-10,-5,5,10];
-    legXs.forEach((x,i)=>{const swing=Math.sin(phase+(i%2?Math.PI:0))*(c.moving?3.5:0);line(x, -8, x+swing,-1,legColor,k==='bear_brown'||k==='bear_black'?4:2.7);ellipse(x+swing,-1,2.4,1.8,legColor);});
+    legXs.forEach((x,i)=>{const swing=Math.sin(phase+(i%2?Math.PI:0))*(moving?3.5:1.2);line(x, -8, x+swing,-1,legColor,k==='bear_brown'||k==='bear_black'?4:2.7);ellipse(x+swing,-1,2.4,1.8,legColor);});
   }else if(k==='duck'){line(-3,-7,-4,-1,'#d18a36',2);line(3,-7,4,-1,'#d18a36',2);}
   // Flügel werden hinter dem Körper gezeichnet.
   if(k==='eagle'||k==='owl'){
