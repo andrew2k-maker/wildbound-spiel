@@ -275,7 +275,7 @@ let cssW = window.innerWidth, cssH = window.innerHeight;
 
 function resize(){
   cssW = window.innerWidth; cssH = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+  const dpr = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1 : 1.2);
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
   canvas.style.width = cssW + 'px';
@@ -290,7 +290,7 @@ const TILE_W = 64, TILE_H = 32;
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const CUBE_H = 24, HILL_H = 48, WATER_H = 8;
 const WORLD_SIZE = 54;
-const VIEW_RADIUS = 12; // Weniger sichtbare Kacheln: deutlich geringere Canvas-Last
+const VIEW_RADIUS = 10; // Performance: kompakter Sichtbereich mit weniger Zeichenarbeit
 
 const DIR_OFFSET = {
   S:  { gx: 1,  gy: 1 },
@@ -1293,6 +1293,7 @@ function drawIsoCube(sx, sy, baseColor, h){
 /* ============================================================
    HAUPT-RENDERING
    ============================================================ */
+let terrainCacheKey = '', terrainCache = [];
 function render(){
   ctx.clearRect(0, 0, cssW, cssH);
   
@@ -1313,24 +1314,31 @@ function render(){
   const minGX = clamp(pgx - VIEW_RADIUS, 0, WORLD_SIZE - 1), maxGX = clamp(pgx + VIEW_RADIUS, 0, WORLD_SIZE - 1);
   const minGY = clamp(pgy - VIEW_RADIUS, 0, WORLD_SIZE - 1), maxGY = clamp(pgy + VIEW_RADIUS, 0, WORLD_SIZE - 1);
 
-  // 1. Terrain
-  const tileList = [];
-  for(let gy = minGY; gy <= maxGY; gy++){
-    for(let gx = minGX; gx <= maxGX; gx++){
-      if(Math.hypot(gx - player.x, gy - player.y) > VIEW_RADIUS) continue;
-      tileList.push({ gx, gy });
+  // 1. Terrain: Sichtbare Kacheln nur neu zusammenstellen, wenn Ash ein Feld wechselt.
+  const cacheKey = pgx + ':' + pgy;
+  if(cacheKey !== terrainCacheKey){
+    terrainCacheKey = cacheKey;
+    terrainCache.length = 0;
+    const r2 = VIEW_RADIUS * VIEW_RADIUS;
+    for(let gy = minGY; gy <= maxGY; gy++){
+      for(let gx = minGX; gx <= maxGX; gx++){
+        const dx = gx - player.x, dy = gy - player.y;
+        if(dx * dx + dy * dy > r2) continue;
+        terrainCache.push({ gx, gy });
+      }
     }
+    terrainCache.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
   }
-  tileList.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
-  for(const t of tileList){
-    const { sx, sy } = gridToScreenGround(t.gx, t.gy);
+  for(let i = 0; i < terrainCache.length; i++){
+    const t = terrainCache[i];
+    const p = gridToScreenGround(t.gx, t.gy);
     const type = tiles[t.gy][t.gx].type;
-    drawDetailedIsoTile(sx, sy, type, tileHeight(type), t.gx, t.gy);
+    drawDetailedIsoTile(p.sx, p.sy, type, tileHeight(type), t.gx, t.gy);
   }
 
   // 2. Boden-Flora
   for(const d of groundDecor){
-    if(Math.hypot(d.gx - player.x, d.gy - player.y) > VIEW_RADIUS) continue;
+    if((d.gx-player.x)*(d.gx-player.x) + (d.gy-player.y)*(d.gy-player.y) > VIEW_RADIUS*VIEW_RADIUS) continue;
     drawGroundDecor(d);
   }
 
@@ -1338,16 +1346,16 @@ function render(){
   const ents = [];
   for(const o of objects){
     if((o.type === 'tree' || o.type === 'rock' || o.type === 'crystal' || o.type === 'crate') && o.hp <= 0) continue;
-    if(Math.hypot(o.gx - player.x, o.gy - player.y) > VIEW_RADIUS + 2) continue;
+    if((o.gx-player.x)*(o.gx-player.x) + (o.gy-player.y)*(o.gy-player.y) > (VIEW_RADIUS+2)*(VIEW_RADIUS+2)) continue;
     ents.push({ depth: o.gx + o.gy, draw: () => drawObject(o) });
   }
   for(const b of buildings){
-    if(Math.hypot(b.gx - player.x, b.gy - player.y) > VIEW_RADIUS + 2) continue;
+    if((b.gx-player.x)*(b.gx-player.x) + (b.gy-player.y)*(b.gy-player.y) > (VIEW_RADIUS+2)*(VIEW_RADIUS+2)) continue;
     ents.push({ depth: b.gx + b.gy + 0.4, draw: () => drawBuilding(b) });
   }
   for(const c of creatures){
     if(c.hp <= 0) continue;
-    if(Math.hypot(c.x - player.x, c.y - player.y) > VIEW_RADIUS + 2) continue;
+    if((c.x-player.x)*(c.x-player.x) + (c.y-player.y)*(c.y-player.y) > (VIEW_RADIUS+2)*(VIEW_RADIUS+2)) continue;
     ents.push({ depth: c.x + c.y + 0.2, draw: () => drawDetailedCreature(c) });
   }
   ents.push({ depth: player.x + player.y + 0.3, draw: () => drawAshPlayer(player) });
@@ -1984,20 +1992,27 @@ function update(dt){
   if(autosaveTimer <= 0){ autosaveTimer = 20; saveGame(true); }
 
   miniTimer -= dt;
-  if(miniTimer <= 0){ miniTimer = 0.75; drawMinimap(); }
+  if(miniTimer <= 0){ miniTimer = 1.25; drawMinimap(); }
 }
 
 let lastT = performance.now();
 let hudTimer = 0;
 function loop(now){
-  const dt = Math.min(0.05, (now - lastT) / 1000);
+  if(document.hidden){
+    lastT = now;
+    requestAnimationFrame(loop);
+    return;
+  }
+  const dt = Math.min(0.033, Math.max(0, (now - lastT) / 1000));
   lastT = now;
-  update(dt);
-  updateLeaves(dt);
-  updateBirds(dt);
-  if(!document.hidden) render();
-  hudTimer -= dt;
-  if(hudTimer <= 0){ hudTimer = 0.12; updateHUD(); }
+  if(gameStarted){
+    update(dt);
+    updateLeaves(dt);
+    updateBirds(dt);
+    render();
+    hudTimer -= dt;
+    if(hudTimer <= 0){ hudTimer = 0.18; updateHUD(); }
+  }
   requestAnimationFrame(loop);
 }
 
