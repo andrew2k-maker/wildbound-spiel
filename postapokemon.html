@@ -1296,6 +1296,22 @@ function drawIsoCube(sx, sy, baseColor, h){
    HAUPT-RENDERING
    ============================================================ */
 let terrainCacheKey = '', terrainCache = [];
+// Wiederverwendbare Tiefensortier-Einträge: keine neuen Closures/Objekte pro Frame.
+const renderEntities = [];
+let renderEntityCount = 0;
+function queueRenderEntity(type, entity, depth){
+  let entry = renderEntities[renderEntityCount];
+  if(!entry){
+    entry = { type: 0, entity: null, depth: 0 };
+    renderEntities[renderEntityCount] = entry;
+  }
+  entry.type = type;
+  entry.entity = entity;
+  entry.depth = depth;
+  renderEntityCount++;
+}
+function compareRenderEntities(a, b){ return a.depth - b.depth; }
+
 function render(){
   waterFrameTime = performance.now() / 350;
   waterFrameColor = mixHex('#0d1b3a', '#2b7ec9', 1 - nightFactor() * 0.7);
@@ -1346,26 +1362,37 @@ function render(){
     drawGroundDecor(d);
   }
 
-  // 3. Tiefensortierte Entitäten (Objekte, Gebäude, Tiere, Ash)
-  const ents = [];
+  // 3. Tiefensortierte Entitäten: Einträge und Sortierfunktion werden wiederverwendet.
+  renderEntityCount = 0;
+  const entityRange2 = (VIEW_RADIUS + 2) * (VIEW_RADIUS + 2);
   for(const o of objects){
     if((o.type === 'tree' || o.type === 'rock' || o.type === 'crystal' || o.type === 'crate') && o.hp <= 0) continue;
-    if((o.gx-player.x)*(o.gx-player.x) + (o.gy-player.y)*(o.gy-player.y) > (VIEW_RADIUS+2)*(VIEW_RADIUS+2)) continue;
-    ents.push({ depth: o.gx + o.gy, draw: () => drawObject(o) });
+    const dx = o.gx - player.x, dy = o.gy - player.y;
+    if(dx * dx + dy * dy > entityRange2) continue;
+    queueRenderEntity(0, o, o.gx + o.gy);
   }
   for(const b of buildings){
-    if((b.gx-player.x)*(b.gx-player.x) + (b.gy-player.y)*(b.gy-player.y) > (VIEW_RADIUS+2)*(VIEW_RADIUS+2)) continue;
-    ents.push({ depth: b.gx + b.gy + 0.4, draw: () => drawBuilding(b) });
+    const dx = b.gx - player.x, dy = b.gy - player.y;
+    if(dx * dx + dy * dy > entityRange2) continue;
+    queueRenderEntity(1, b, b.gx + b.gy + 0.4);
   }
   for(const c of creatures){
     if(c.hp <= 0) continue;
-    if((c.x-player.x)*(c.x-player.x) + (c.y-player.y)*(c.y-player.y) > (VIEW_RADIUS+2)*(VIEW_RADIUS+2)) continue;
-    ents.push({ depth: c.x + c.y + 0.2, draw: () => drawDetailedCreature(c) });
+    const dx = c.x - player.x, dy = c.y - player.y;
+    if(dx * dx + dy * dy > entityRange2) continue;
+    queueRenderEntity(2, c, c.x + c.y + 0.2);
   }
-  ents.push({ depth: player.x + player.y + 0.3, draw: () => drawAshPlayer(player) });
+  queueRenderEntity(3, player, player.x + player.y + 0.3);
 
-  ents.sort((a, b) => a.depth - b.depth);
-  for(const e of ents) e.draw();
+  renderEntities.length = renderEntityCount;
+  renderEntities.sort(compareRenderEntities);
+  for(let i = 0; i < renderEntities.length; i++){
+    const e = renderEntities[i];
+    if(e.type === 0) drawObject(e.entity);
+    else if(e.type === 1) drawBuilding(e.entity);
+    else if(e.type === 2) drawDetailedCreature(e.entity);
+    else drawAshPlayer(e.entity);
+  }
 
   // 4. Glühwürmchen (nur in der Dämmerung und nachts sichtbar)
   const fireflyAlpha = 0.25 + 0.75 * nightFactor();
