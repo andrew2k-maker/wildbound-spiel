@@ -363,6 +363,9 @@ let ambientParticles = [];
 const WORLD_CHUNK_SIZE = 16;
 const WORLD_CHUNK_RADIUS = 2;
 let generatedWorldChunks = new Set();
+let activeWorldChunks = new Set();
+let savedWorldChunks = new Map();
+let lastChunkCenterX = NaN, lastChunkCenterY = NaN;
 let infiniteTileRows = new Map();
 function proceduralTerrainType(gx, gy){
   const e = noise2D(gx * 0.07, gy * 0.07);
@@ -396,16 +399,32 @@ function installInfiniteTileGrid(){
 function ensureWorldChunks(){
   const pcx = Math.floor(player.x / WORLD_CHUNK_SIZE);
   const pcy = Math.floor(player.y / WORLD_CHUNK_SIZE);
+  if(pcx === lastChunkCenterX && pcy === lastChunkCenterY) return;
+  lastChunkCenterX = pcx; lastChunkCenterY = pcy;
+  const wanted = new Set();
   const treeSubtypes = ['oak', 'pine', 'birch'];
+
+  // Benötigte Chunks laden oder ihren gespeicherten Zustand wiederherstellen.
   for(let cy = pcy - WORLD_CHUNK_RADIUS; cy <= pcy + WORLD_CHUNK_RADIUS; cy++){
     for(let cx = pcx - WORLD_CHUNK_RADIUS; cx <= pcx + WORLD_CHUNK_RADIUS; cx++){
       const key = cx + ':' + cy;
-      if(generatedWorldChunks.has(key)) continue;
+      wanted.add(key);
+      if(activeWorldChunks.has(key)) continue;
+      const saved = savedWorldChunks.get(key);
+      if(saved){
+        objects.push(...saved.objects);
+        groundDecor.push(...saved.groundDecor);
+        buildings.push(...saved.buildings);
+        savedWorldChunks.delete(key);
+        activeWorldChunks.add(key);
+        continue;
+      }
+      if(generatedWorldChunks.has(key)){ activeWorldChunks.add(key); continue; }
       generatedWorldChunks.add(key);
+      activeWorldChunks.add(key);
       const startX = cx * WORLD_CHUNK_SIZE, startY = cy * WORLD_CHUNK_SIZE;
       for(let gy = startY; gy < startY + WORLD_CHUNK_SIZE; gy++){
         for(let gx = startX; gx < startX + WORLD_CHUNK_SIZE; gx++){
-          // Das bereits vorhandene Startgebiet besitzt eigene Ressourcen und bleibt unverändert.
           if(gx >= 0 && gy >= 0 && gx < WORLD_SIZE && gy < WORLD_SIZE) continue;
           const type = proceduralTerrainType(gx, gy);
           if(type !== 'grass' && type !== 'hill') continue;
@@ -427,8 +446,26 @@ function ensureWorldChunks(){
       }
     }
   }
-}
 
+  // Entfernte prozedurale Chunks sichern und ihre Objekte aus dem RAM nehmen.
+  for(const key of Array.from(activeWorldChunks)){
+    if(wanted.has(key)) continue;
+    const [cx, cy] = key.split(':').map(Number);
+    const sx = cx * WORLD_CHUNK_SIZE, sy = cy * WORLD_CHUNK_SIZE;
+    // Das ursprüngliche Startgebiet bleibt im bestehenden Welt-Speicherformat.
+    if(sx >= 0 && sy >= 0 && sx + WORLD_CHUNK_SIZE <= WORLD_SIZE && sy + WORLD_CHUNK_SIZE <= WORLD_SIZE) continue;
+    const inChunk = e => Math.floor(e.gx / WORLD_CHUNK_SIZE) === cx && Math.floor(e.gy / WORLD_CHUNK_SIZE) === cy;
+    savedWorldChunks.set(key, {
+      objects: objects.filter(inChunk),
+      groundDecor: groundDecor.filter(inChunk),
+      buildings: buildings.filter(inChunk)
+    });
+    objects = objects.filter(e => !inChunk(e));
+    groundDecor = groundDecor.filter(e => !inChunk(e));
+    buildings = buildings.filter(e => !inChunk(e));
+    activeWorldChunks.delete(key);
+  }
+}
 function tileHeight(type){
   if(type === 'hill') return HILL_H;
   if(type === 'water') return WATER_H;
@@ -557,6 +594,9 @@ function genWorld(){
     });
   }
   generatedWorldChunks = new Set();
+  activeWorldChunks = new Set();
+  savedWorldChunks = new Map();
+  lastChunkCenterX = NaN; lastChunkCenterY = NaN;
   installInfiniteTileGrid();
 }
 
@@ -1792,6 +1832,7 @@ function buildSave(){
     questIndex: questIndex,
     nightsSurvived: nightsSurvived,
     generatedWorldChunks: Array.from(generatedWorldChunks),
+    savedWorldChunks: Array.from(savedWorldChunks.entries()),
     creatures: creatures.map(c => ({
       id: c.id, species: c.species, x: c.x, y: c.y,
       hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, level: c.level || 1
@@ -1855,6 +1896,9 @@ function loadGame(){
     player.x += worldOffset; player.y += worldOffset;
     seedVal = typeof s.seedVal === 'number' ? s.seedVal : seedVal;
     generatedWorldChunks = new Set(s.generatedWorldChunks || []);
+    activeWorldChunks = new Set();
+    savedWorldChunks = new Map(s.savedWorldChunks || []);
+    lastChunkCenterX = NaN; lastChunkCenterY = NaN;
     installInfiniteTileGrid();
     ensureWorldChunks();
     worldTime = typeof s.worldTime === 'number' ? s.worldTime : 0.27;
