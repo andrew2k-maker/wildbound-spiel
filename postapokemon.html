@@ -1248,7 +1248,7 @@ function drawDetailedCreature(c){
   };
   const colors=palette[k]||['#9aa38c','#53634c'],coat=flash?'#fff':colors[0],mark=flash?'#fff':colors[1];
   const sc=((ANIMAL_SPECIES[k]&&ANIMAL_SPECIES[k].size)||1)*0.9+0.22;
-  if(!swimming){ctx.fillStyle='rgba(12,25,30,.28)';ctx.beginPath();ctx.ellipse(sx+2,groundY+2,(k==='bear_brown'||k==='bear_black'?18:14)*sc,5*sc,0,0,Math.PI*2);ctx.fill();}
+  if(!swimming)drawDynamicShadow(sx+2,groundY+2,sc);
   ctx.save();ctx.translate(sx,groundY);ctx.scale(flip*sc,sc*(flash?0.9:1));ctx.translate(-sx,-groundY);
   const ellipse=(x,y,rx,ry,color,rot=0)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(sx+x,py+y,rx,ry,rot,0,Math.PI*2);ctx.fill();};
   const line=(x1,y1,x2,y2,color,width=2)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(sx+x1,py+y1);ctx.lineTo(sx+x2,py+y2);ctx.stroke();};
@@ -1559,6 +1559,32 @@ function drawBuilding(b){
   }
 }
 
+function drawDynamicShadow(x,y,scale){
+  const n=nightFactor();if(n>.92)return;
+  const angle=(worldTime-.5)*Math.PI*2,len=(8+Math.abs(Math.cos(angle))*15)*(1-n);
+  ctx.fillStyle='rgba(12,24,29,'+(.22*(1-n*.7))+')';
+  ctx.beginPath();ctx.ellipse(x+Math.cos(angle)*len,y+Math.sin(angle)*len*.35,10*scale+len*.28,3.8*scale,0,0,Math.PI*2);ctx.fill();
+}
+function drawNightLantern(){
+  const n=nightFactor();if(n<.18)return;
+  const gx=Math.max(0,Math.min(tiles[0].length-1,Math.floor(player.x))),gy=Math.max(0,Math.min(tiles.length-1,Math.floor(player.y)));
+  const p=gridToScreenGround(player.x,player.y),f=.92+Math.sin(performance.now()*.012)*.045;
+  const lx=p.sx+(['W','NW','SW'].includes(player.dir)?-10:9),ly=p.sy-tileHeight(tiles[gy][gx].type)-30;
+  const g=ctx.createRadialGradient(lx,ly,2,lx,ly,105*f);
+  g.addColorStop(0,'rgba(255,205,118,'+(.32*n)+')');g.addColorStop(.45,'rgba(255,169,76,'+(.13*n)+')');g.addColorStop(1,'rgba(255,157,65,0)');
+  ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle=g;ctx.beginPath();ctx.arc(lx,ly,105*f,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ffdc91';ctx.beginPath();ctx.arc(lx,ly,3,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function drawPredatorEyes(){
+  if(nightFactor()<.45)return;
+  for(const c of creatures){
+    if(c.hp<=0||c.tamed||!c.aggro)continue;
+    const gx=Math.max(0,Math.min(tiles[0].length-1,Math.floor(c.x))),gy=Math.max(0,Math.min(tiles.length-1,Math.floor(c.y)));
+    const p=gridToScreenGround(c.x,c.y),y=p.sy-tileHeight(tiles[gy][gx].type)-24;
+    ctx.save();ctx.globalAlpha=.7*nightFactor();ctx.fillStyle='#f6d66e';ctx.shadowColor='#ffb84d';ctx.shadowBlur=9;
+    ctx.beginPath();ctx.arc(p.sx-4,y,1.8,0,Math.PI*2);ctx.arc(p.sx+4,y,1.8,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+}
 function drawAshPlayer(p){
   const gx=Math.max(0,Math.min(tiles[0].length-1,Math.round(p.x))),gy=Math.max(0,Math.min(tiles.length-1,Math.round(p.y)));
   const {sx,sy}=gridToScreenGround(p.x,p.y),groundY=sy-tileHeight(tiles[gy][gx].type);
@@ -1566,7 +1592,7 @@ function drawAshPlayer(p){
   const stride=moving?Math.sin(phase)*3.2:0,bob=moving?Math.abs(Math.cos(phase))*1.8:0,py=groundY-bob;
   const west=['W','NW','SW'].includes(p.dir),back=['N','NW','NE'].includes(p.dir),flip=west?-1:1;
   // Weicher Bodenschatten bleibt unabhängig von der Laufanimation am Boden.
-  ctx.fillStyle='rgba(12,25,30,.32)';ctx.beginPath();ctx.ellipse(sx+2,groundY+2,13,5.5,0,0,Math.PI*2);ctx.fill();
+  drawDynamicShadow(sx+2,groundY+2,1);
   ctx.save();ctx.translate(sx,0);ctx.scale(flip,1);ctx.translate(-sx,0);
   // Rucksack und Beine mit dunkler Bilderbuch-Kontur.
   ctx.lineWidth=1.5;ctx.strokeStyle='#263a42';ctx.lineJoin='round';
@@ -1834,6 +1860,8 @@ function render(){
 
   // 7. Nacht: Sterne und Abdunklung
   drawNightOverlay();
+  drawNightLantern();
+  drawPredatorEyes();
   drawColorGrade();
   drawVignette();
   drawForeground();
