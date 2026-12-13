@@ -834,6 +834,11 @@ function spawnAllAnimals(){
     'cow', 'cow', 'sheep', 'sheep', 'piglet', 'horse', 'eagle', 'owl', 'panda'
   ];
   pool.forEach(k => spawnAnimal(k));
+  const candidates=creatures.filter(c=>c.species==='stag'||c.species==='wolf');
+  if(candidates.length&&Math.random()<.78)candidates[Math.floor(Math.random()*candidates.length)].rare=Math.random()<.5?'gold':'albino';
+  const boss=creatures.find(c=>c.species==='croc')||creatures.find(c=>c.species==='bear_brown');
+  if(boss){boss.boss=true;boss.maxHp=Math.round(boss.maxHp*2.2);boss.hp=boss.maxHp;}
+
 }
 
 function moveAnimal(c, tx, ty, speed, dt){
@@ -1246,8 +1251,9 @@ function drawDetailedCreature(c){
     piglet:['#efa9a4','#c77c7c'],horse:['#986344','#51382f'],duck:['#e7d17c','#568b65'],frog:['#6fb95d','#3d854b'],
     croc:['#588b57','#315d3b'],eagle:['#916d50','#493d35'],owl:['#b58a62','#654b3a'],panda:['#eee9df','#30353a']
   };
-  const colors=palette[k]||['#9aa38c','#53634c'],coat=flash?'#fff':colors[0],mark=flash?'#fff':colors[1];
-  const sc=((ANIMAL_SPECIES[k]&&ANIMAL_SPECIES[k].size)||1)*0.9+0.22;
+  const colors=palette[k]||['#9aa38c','#53634c'];
+  const rare=c.rare||false,coat=flash?'#fff':(rare?(c.rare==='gold'?'#e9bd4f':'#f3f0e9'):colors[0]),mark=flash?'#fff':(rare?(c.rare==='gold'?'#fff0a6':'#c7d2dc'):colors[1]);
+  const sc=(((ANIMAL_SPECIES[k]&&ANIMAL_SPECIES[k].size)||1)*0.9+0.22)*(c.boss?1.38:1);
   if(!swimming)drawDynamicShadow(sx+2,groundY+2,sc);
   ctx.save();ctx.translate(sx,groundY);ctx.scale(flip*sc,sc*(flash?0.9:1));ctx.translate(-sx,-groundY);
   const ellipse=(x,y,rx,ry,color,rot=0)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(sx+x,py+y,rx,ry,rot,0,Math.PI*2);ctx.fill();};
@@ -1315,7 +1321,9 @@ function drawDetailedCreature(c){
   ctx.strokeStyle='rgba(39,48,42,.48)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(sx-1,py-16,large?18:14,large?12:9,0,0,Math.PI*2);ctx.stroke();
   ctx.restore();
   if(flash){ctx.save();ctx.globalAlpha=.22;ctx.fillStyle='#ff4d5a';ctx.beginPath();ctx.arc(sx,py-18,23,0,Math.PI*2);ctx.fill();ctx.restore();}
-  if(c.hp<c.maxHp) drawHpBar(sx,groundY-(k==='stag'?53:38)*sc,c.hp/c.maxHp,30);
+  if(c.hp<c.maxHp) drawHpBar(sx,groundY-(k==='stag'?53:38)*sc,c.hp/c.maxHp,c.boss?44:30);
+  if(c.rare){ctx.save();ctx.globalAlpha=.5+.3*Math.sin(performance.now()/180);ctx.strokeStyle=c.rare==='gold'?'#ffe28a':'#eaf6ff';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(sx,groundY-22,22*sc,0,Math.PI*2);ctx.stroke();ctx.restore();}
+
   if(c.tamed){ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ff8fab';ctx.fillText('♥',sx,groundY-43*sc+Math.sin(performance.now()/300)*2);}
 }
 /* ============================================================
@@ -1894,6 +1902,14 @@ function render(){
   drawColorGrade();
   drawVignette();
   drawForeground();
+  const boss=creatures.find(c=>c.boss&&c.hp>0);
+  if(boss&&Math.hypot(boss.x-player.x,boss.y-player.y)<12){
+    const w=Math.min(300,cssW*.62),x=(cssW-w)/2,y=cssH*.12;
+    ctx.save();ctx.fillStyle='rgba(12,18,25,.78)';ctx.fillRect(x-8,y-18,w+16,42);
+    ctx.fillStyle='#f1d5a5';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText('REVIERBOSS · '+boss.name.toUpperCase(),cssW/2,y-5);
+    ctx.fillStyle='#3b2528';ctx.fillRect(x,y,w,9);ctx.fillStyle='#d65c54';ctx.fillRect(x,y,w*(boss.hp/boss.maxHp),9);
+    ctx.strokeStyle='rgba(255,235,205,.7)';ctx.strokeRect(x,y,w,9);ctx.restore();
+  }
 }
 
 /* ============================================================
@@ -2205,7 +2221,7 @@ function buildSave(){
     savedCreatureChunks: Array.from(savedCreatureChunks.entries()),
     creatures: creatures.map(c => ({
       id: c.id, species: c.species, x: c.x, y: c.y,
-      hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, level: c.level || 1,
+      hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, rare: c.rare || null, boss: !!c.boss, level: c.level || 1,
       xp: c.xp || 0, xpNext: c.xpNext || 20
     }))
   };
@@ -2281,7 +2297,7 @@ function loadGame(){
       const spec = ANIMAL_SPECIES[c.species] || ANIMAL_SPECIES.rabbit;
       return {
         id: c.id || Math.random().toString(36).slice(2),
-        species: c.species, name: spec.name,
+        species: c.species, name: spec.name, rare: c.rare || null, boss: !!c.boss,
         x: c.x + worldOffset, y: c.y + worldOffset, hp: c.hp, maxHp: c.maxHp || spec.hp,
         level: c.level || 1, xp: c.xp || 0, xpNext: c.xpNext || 20,
         state: 'wander', wanderTarget: null, wanderTimer: 0,
@@ -2292,6 +2308,8 @@ function loadGame(){
       };
     });
     // Ältere Spielstände ohne Chunk-Tierspeicher bleiben kompatibel.
+    const savedBoss=creatures.find(c=>c.boss);
+    if(savedBoss)bossCreatureId=savedBoss.id;
     companion = s.companionId ? creatures.find(c => c.id === s.companionId && c.tamed) : null;
     if(!companion) companion = creatures.find(c => c.tamed) || null;
     return true;
