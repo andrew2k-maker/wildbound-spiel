@@ -373,13 +373,13 @@ function installInfiniteTileGrid(){
   infiniteTileRows = new Map();
   tiles = new Proxy(base, {
     get(target, prop, receiver){
-      if(typeof prop === 'string' && /^-?\\d+$/.test(prop)){
+      if(typeof prop === 'string' && /^-?\d+$/.test(prop)){
         const gy = Number(prop);
         if(!infiniteTileRows.has(gy)){
           const row = target[gy] || [];
           infiniteTileRows.set(gy, new Proxy(row, {
             get(rowTarget, x, rowReceiver){
-              if(typeof x === 'string' && /^-?\\d+$/.test(x)){
+              if(typeof x === 'string' && /^-?\d+$/.test(x)){
                 const gx = Number(x);
                 return rowTarget[gx] || { type: proceduralTerrainType(gx, gy) };
               }
