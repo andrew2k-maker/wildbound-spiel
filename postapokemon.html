@@ -535,8 +535,12 @@ function placePlayerAtSpawn(nearX, nearY){
 }
 
 function walkable(gx, gy, canSwim = false){
-  if(tiles[gy][gx].type === 'water' && !canSwim) return false;
+  const tile = tiles[gy][gx];
+  if(tile.type === 'water' && !canSwim) return false;
   if(buildings.some(b => b.gx === gx && b.gy === gy)) return false;
+  // Feste Weltobjekte blockieren jetzt Bewegung; abgebaute Objekte nicht.
+  if(objects.some(o => o.gx === gx && o.gy === gy && o.hp > 0 &&
+    (o.type === 'tree' || o.type === 'rock' || o.type === 'crystal' || o.type === 'crate' || o.type === 'ruin_pillar'))) return false;
   return true;
 }
 
@@ -924,10 +928,13 @@ function doAttack(){
   attackAnimT = 0.22;
   sfxAttack();
 
+  const facing = DIR_OFFSET[player.dir] || {gx:1, gy:1};
   for(const c of creatures){
     if(c.hp <= 0 || c.tamed) continue;
-    const d = Math.hypot(c.x - player.x, c.y - player.y);
-    if(d < 1.6){
+    const dx = c.x - player.x, dy = c.y - player.y;
+    const d = Math.hypot(dx, dy);
+    const forward = dx * facing.gx + dy * facing.gy;
+    if(d < 1.8 && forward > -0.15){
       c.hp -= player.atk; c.hitFlash = 0.2; sfxHit();
       if(c.aggro) c.state = c.hp > c.maxHp * 0.25 ? 'chase' : 'flee';
       else c.state = 'flee';
@@ -1857,7 +1864,8 @@ function buildSave(){
     savedCreatureChunks: Array.from(savedCreatureChunks.entries()),
     creatures: creatures.map(c => ({
       id: c.id, species: c.species, x: c.x, y: c.y,
-      hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, level: c.level || 1
+      hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, level: c.level || 1,
+      xp: c.xp || 0, xpNext: c.xpNext || 20
     }))
   };
 }
@@ -1934,7 +1942,7 @@ function loadGame(){
         id: c.id || Math.random().toString(36).slice(2),
         species: c.species, name: spec.name,
         x: c.x + worldOffset, y: c.y + worldOffset, hp: c.hp, maxHp: c.maxHp || spec.hp,
-        level: c.level || 1, xp: 0, xpNext: 20,
+        level: c.level || 1, xp: c.xp || 0, xpNext: c.xpNext || 20,
         state: 'wander', wanderTarget: null, wanderTimer: 0,
         atkCd: 0, tamed: !!c.tamed,
         speed: spec.speed, aggro: spec.aggro, canSwim: !!spec.canSwim,
