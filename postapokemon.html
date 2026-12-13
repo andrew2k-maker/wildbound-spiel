@@ -359,6 +359,76 @@ let buildings = [];
 let groundDecor = [];
 let ambientParticles = [];
 
+// Prozedurale Chunk-Welt: Gelände wird deterministisch aus Seed + Weltkoordinate erzeugt.
+const WORLD_CHUNK_SIZE = 16;
+const WORLD_CHUNK_RADIUS = 2;
+let generatedWorldChunks = new Set();
+let infiniteTileRows = new Map();
+function proceduralTerrainType(gx, gy){
+  const e = noise2D(gx * 0.07, gy * 0.07);
+  return e < 0.24 ? 'water' : (e > 0.74 ? 'hill' : 'grass');
+}
+function installInfiniteTileGrid(){
+  const base = tiles;
+  infiniteTileRows = new Map();
+  tiles = new Proxy(base, {
+    get(target, prop, receiver){
+      if(typeof prop === 'string' && /^-?\\d+$/.test(prop)){
+        const gy = Number(prop);
+        if(!infiniteTileRows.has(gy)){
+          const row = target[gy] || [];
+          infiniteTileRows.set(gy, new Proxy(row, {
+            get(rowTarget, x, rowReceiver){
+              if(typeof x === 'string' && /^-?\\d+$/.test(x)){
+                const gx = Number(x);
+                return rowTarget[gx] || { type: proceduralTerrainType(gx, gy) };
+              }
+              return Reflect.get(rowTarget, x, rowReceiver);
+            }
+          }));
+        }
+        return infiniteTileRows.get(gy);
+      }
+      return Reflect.get(target, prop, receiver);
+    }
+  });
+}
+function ensureWorldChunks(){
+  const pcx = Math.floor(player.x / WORLD_CHUNK_SIZE);
+  const pcy = Math.floor(player.y / WORLD_CHUNK_SIZE);
+  const treeSubtypes = ['oak', 'pine', 'birch'];
+  for(let cy = pcy - WORLD_CHUNK_RADIUS; cy <= pcy + WORLD_CHUNK_RADIUS; cy++){
+    for(let cx = pcx - WORLD_CHUNK_RADIUS; cx <= pcx + WORLD_CHUNK_RADIUS; cx++){
+      const key = cx + ':' + cy;
+      if(generatedWorldChunks.has(key)) continue;
+      generatedWorldChunks.add(key);
+      const startX = cx * WORLD_CHUNK_SIZE, startY = cy * WORLD_CHUNK_SIZE;
+      for(let gy = startY; gy < startY + WORLD_CHUNK_SIZE; gy++){
+        for(let gx = startX; gx < startX + WORLD_CHUNK_SIZE; gx++){
+          // Das bereits vorhandene Startgebiet besitzt eigene Ressourcen und bleibt unverändert.
+          if(gx >= 0 && gy >= 0 && gx < WORLD_SIZE && gy < WORLD_SIZE) continue;
+          const type = proceduralTerrainType(gx, gy);
+          if(type !== 'grass' && type !== 'hill') continue;
+          const nTree = noise2D(gx * 0.35 + 50, gy * 0.35 + 50);
+          const nRock = noise2D(gx * 0.45 + 120, gy * 0.45 + 120);
+          const nFlower = noise2D(gx * 0.7 + 200, gy * 0.7 + 200);
+          if(nTree > 0.79){
+            objects.push({gx, gy, type:'tree', sub:treeSubtypes[Math.floor(hash(gx, gy) * 3)], hp:3, maxHp:3});
+          }else if(nRock > 0.83){
+            const rv = hash(gx * 2, gy * 2);
+            if(rv < 0.20) objects.push({gx, gy, type:'crystal', hp:3, maxHp:3});
+            else if(rv < 0.50) objects.push({gx, gy, type:'rock', sub:'boulder', hp:3, maxHp:3});
+            else objects.push({gx, gy, type:'crate', hp:2, maxHp:2});
+          }else if(nFlower > 0.65){
+            const dv = hash(gx * 3, gy * 3);
+            groundDecor.push({gx, gy, type:dv < 0.4 ? 'flower_red' : (dv < 0.7 ? 'flower_yellow' : 'mushroom')});
+          }
+        }
+      }
+    }
+  }
+}
+
 function tileHeight(type){
   if(type === 'hill') return HILL_H;
   if(type === 'water') return WATER_H;
@@ -407,7 +477,6 @@ function placePlayerAtSpawn(nearX, nearY){
 }
 
 function walkable(gx, gy, canSwim = false){
-  if(gx < 0 || gy < 0 || gx >= WORLD_SIZE || gy >= WORLD_SIZE) return false;
   if(tiles[gy][gx].type === 'water' && !canSwim) return false;
   if(buildings.some(b => b.gx === gx && b.gy === gy)) return false;
   return true;
@@ -487,6 +556,8 @@ function genWorld(){
       z: 5 + Math.random() * 25, phase: Math.random() * Math.PI * 2
     });
   }
+  generatedWorldChunks = new Set();
+  installInfiniteTileGrid();
 }
 
 /* ============================================================
@@ -821,7 +892,7 @@ function cancelPlacement(){
 function tryPlaceBuilding(){
   const off = DIR_OFFSET[player.dir] || { gx: 1, gy: 1 };
   const gx = Math.round(player.x) + off.gx, gy = Math.round(player.y) + off.gy;
-  if(gx < 0 || gy < 0 || gx >= WORLD_SIZE || gy >= WORLD_SIZE){ showToast('Außerhalb der Welt'); sfxFail(); return; }
+  if(!Number.isFinite(gx) || !Number.isFinite(gy)){ showToast('Ungültige Position'); sfxFail(); return; }
   if(!walkable(gx, gy) || tiles[gy][gx].type === 'hill'){ showToast('Hier kann nicht gebaut werden'); sfxFail(); return; }
   if(objects.some(o => o.gx === gx && o.gy === gy) || buildings.some(b => b.gx === gx && b.gy === gy)){ showToast('Feld blockiert'); sfxFail(); return; }
   const cost = BUILD_COSTS[placementMode];
@@ -848,7 +919,7 @@ function gridToScreenGround(gx, gy){
   return { sx: (gx - gy) * HW + camOriginX, sy: (gx + gy) * HH + camOriginY };
 }
 function groundAnchor(gx, gy){
-  const gxi = clamp(Math.round(gx), 0, WORLD_SIZE - 1), gyi = clamp(Math.round(gy), 0, WORLD_SIZE - 1);
+  const gxi = Math.round(gx), gyi = Math.round(gy);
   const { sx, sy } = gridToScreenGround(gx, gy);
   const h = tileHeight(tiles[gyi][gxi].type);
   return { sx, sy: sy - h };
@@ -865,7 +936,7 @@ function drawHpBar(sx, sy, pct, width){
 }
 
 function drawDetailedCreature(c){
-  const gx = clamp(Math.floor(c.x), 0, WORLD_SIZE - 1), gy = clamp(Math.floor(c.y), 0, WORLD_SIZE - 1);
+  const gx = Math.floor(c.x), gy = Math.floor(c.y);
   const { sx, sy } = gridToScreenGround(c.x, c.y);
   const h = tileHeight(tiles[gy][gx].type);
   const groundY = sy - h;
@@ -1081,7 +1152,7 @@ function drawDetailedCreature(c){
    ============================================================ */
 let waterFrameTime = 0, waterFrameColor = '#2b7ec9';
 function isLandTile(x, y){
-  return x >= 0 && y >= 0 && x < WORLD_SIZE && y < WORLD_SIZE && tiles[y][x].type !== 'water';
+  return tiles[y][x].type !== 'water';
 }
 function drawDetailedIsoTile(sx, sy, type, h, gx, gy){
   const topY = sy - h;
@@ -1218,7 +1289,7 @@ function drawBuilding(b){
 }
 
 function drawAshPlayer(p){
-  const gx = clamp(Math.round(p.x), 0, WORLD_SIZE - 1), gy = clamp(Math.round(p.y), 0, WORLD_SIZE - 1);
+  const gx = Math.round(p.x), gy = Math.round(p.y);
   const { sx, sy } = gridToScreenGround(p.x, p.y);
   const h = tileHeight(tiles[gy][gx].type);
   const groundY = sy - h;
@@ -1331,8 +1402,7 @@ function render(){
   updateCamera();
 
   const pgx = Math.round(player.x), pgy = Math.round(player.y);
-  const minGX = clamp(pgx - VIEW_RADIUS, 0, WORLD_SIZE - 1), maxGX = clamp(pgx + VIEW_RADIUS, 0, WORLD_SIZE - 1);
-  const minGY = clamp(pgy - VIEW_RADIUS, 0, WORLD_SIZE - 1), maxGY = clamp(pgy + VIEW_RADIUS, 0, WORLD_SIZE - 1);
+  ensureWorldChunks();
 
   // 1. Terrain: Sichtbare Kacheln nur neu zusammenstellen, wenn Ash ein Feld wechselt.
   const cacheKey = pgx + ':' + pgy + ':' + cssW + ':' + cssH;
@@ -1343,8 +1413,8 @@ function render(){
     // So werden auch die weit entfernten unteren/oberen Bildschirmränder gefüllt,
     // ohne unnötige Kacheln außerhalb des sichtbaren Bildes zu zeichnen.
     const padX = HW + 8, padY = HH + CUBE_H + 12;
-    for(let gy = 0; gy < WORLD_SIZE; gy++){
-      for(let gx = 0; gx < WORLD_SIZE; gx++){
+    for(let gy = pgy - VIEW_RADIUS; gy <= pgy + VIEW_RADIUS; gy++){
+      for(let gx = pgx - VIEW_RADIUS; gx <= pgx + VIEW_RADIUS; gx++){
         const p = gridToScreenGround(gx, gy);
         if(p.sx + HW < -padX || p.sx - HW > cssW + padX ||
            p.sy + HH + CUBE_H < -padY || p.sy - HH > cssH + padY) continue;
@@ -1427,7 +1497,7 @@ function render(){
   if(placementMode){
     const off = DIR_OFFSET[player.dir] || { gx: 1, gy: 1 };
     const gx = Math.round(player.x) + off.gx, gy = Math.round(player.y) + off.gy;
-    if(gx >= 0 && gy >= 0 && gx < WORLD_SIZE && gy < WORLD_SIZE){
+    if(Number.isFinite(gx) && Number.isFinite(gy)){
       const { sx, sy } = gridToScreenGround(gx, gy);
       ctx.globalAlpha = 0.6;
       drawIsoCube(sx, sy, placementMode === 'campfire' ? '#e67e22' : '#f39c12', CUBE_H);
@@ -1721,6 +1791,7 @@ function buildSave(){
     companionId: companion ? companion.id : null,
     questIndex: questIndex,
     nightsSurvived: nightsSurvived,
+    generatedWorldChunks: Array.from(generatedWorldChunks),
     creatures: creatures.map(c => ({
       id: c.id, species: c.species, x: c.x, y: c.y,
       hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, level: c.level || 1
@@ -1782,6 +1853,10 @@ function loadGame(){
     }
     Object.assign(player, s.player);
     player.x += worldOffset; player.y += worldOffset;
+    seedVal = typeof s.seedVal === 'number' ? s.seedVal : seedVal;
+    generatedWorldChunks = new Set(s.generatedWorldChunks || []);
+    installInfiniteTileGrid();
+    ensureWorldChunks();
     worldTime = typeof s.worldTime === 'number' ? s.worldTime : 0.27;
     questIndex = s.questIndex | 0;
     nightsSurvived = s.nightsSurvived | 0;
@@ -1824,9 +1899,8 @@ let minimapTerrainTiles = null;
 let minimapTerrainWidth = 0, minimapTerrainHeight = 0;
 
 function miniProject(gx, gy){
-  // Gleiche isometrische Projektion wie das Spielfeld: x = gx - gy, y = (gx + gy) / 2
-  const s = MINI_SCALE;
-  return { x: (gx - gy) * s + miniCanvas.width / 2, y: (gx + gy) * s * 0.5 + MINI_OFFSET_Y };
+  const s = MINI_SCALE, dx = gx - player.x, dy = gy - player.y;
+  return { x: (dx - dy) * s + miniCanvas.width / 2, y: (dx + dy) * s * 0.5 + miniCanvas.height / 2 };
 }
 
 function drawMinimap(){
@@ -1837,28 +1911,20 @@ function drawMinimap(){
   miniCtx.fillStyle = 'rgba(6, 10, 18, 0.92)';
   miniCtx.fillRect(0, 0, W, H);
 
-  // Das statische Gelände nur bei einer neuen Welt zeichnen, nicht bei jedem Karten-Update.
-  if(!minimapTerrainCache || minimapTerrainTiles !== tiles ||
-     minimapTerrainWidth !== W || minimapTerrainHeight !== H){
-    minimapTerrainCache = document.createElement('canvas');
-    minimapTerrainCache.width = W;
-    minimapTerrainCache.height = H;
-    const terrainCtx = minimapTerrainCache.getContext('2d');
-    terrainCtx.save();
-    terrainCtx.setTransform(MINI_SCALE, MINI_SCALE * 0.5, -MINI_SCALE, MINI_SCALE * 0.5,
-                            W / 2, MINI_OFFSET_Y);
-    for(let gy = 0; gy < WORLD_SIZE; gy++){
-      for(let gx = 0; gx < WORLD_SIZE; gx++){
-        terrainCtx.fillStyle = MINI_COLORS[tiles[gy][gx].type] || '#3f7a3a';
-        terrainCtx.fillRect(gx, gy, 1.03, 1.03);
-      }
+  // Die Minimap zeigt einen dynamischen Ausschnitt um Ash statt einer festen Weltkarte.
+  const range = 22;
+  for(let gy = Math.floor(player.y) - range; gy <= Math.floor(player.y) + range; gy++){
+    for(let gx = Math.floor(player.x) - range; gx <= Math.floor(player.x) + range; gx++){
+      const p = miniProject(gx, gy);
+      miniCtx.fillStyle = MINI_COLORS[tiles[gy][gx].type] || '#3f7a3a';
+      miniCtx.beginPath();
+      miniCtx.moveTo(p.x, p.y - MINI_SCALE * 0.5);
+      miniCtx.lineTo(p.x + MINI_SCALE, p.y);
+      miniCtx.lineTo(p.x, p.y + MINI_SCALE * 0.5);
+      miniCtx.lineTo(p.x - MINI_SCALE, p.y);
+      miniCtx.closePath(); miniCtx.fill();
     }
-    terrainCtx.restore();
-    minimapTerrainTiles = tiles;
-    minimapTerrainWidth = W;
-    minimapTerrainHeight = H;
   }
-  miniCtx.drawImage(minimapTerrainCache, 0, 0);
 
   miniCtx.fillStyle = '#ffb84d';
   for(const b of buildings){
@@ -2050,8 +2116,9 @@ function update(dt){
 
     const nx = player.x + dgx * player.speed * dt;
     const ny = player.y + dgy * player.speed * dt;
-    if(walkable(Math.round(nx), Math.round(player.y))) player.x = clamp(nx, 0.5, WORLD_SIZE - 1.5);
-    if(walkable(Math.round(player.x), Math.round(ny))) player.y = clamp(ny, 0.5, WORLD_SIZE - 1.5);
+    if(walkable(Math.round(nx), Math.round(player.y))) player.x = nx;
+    if(walkable(Math.round(player.x), Math.round(ny))) player.y = ny;
+    ensureWorldChunks();
 
     player.animT += dt;
   }
@@ -2101,6 +2168,7 @@ function init(){
     genWorld();
     spawnAllAnimals();
   }
+  ensureWorldChunks();
   placePlayerAtSpawn(WORLD_SIZE / 2, WORLD_SIZE / 2);
   startButtonText();
   updateHUD();
