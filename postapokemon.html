@@ -1585,6 +1585,33 @@ function drawPredatorEyes(){
     ctx.beginPath();ctx.arc(p.sx-4,y,1.8,0,Math.PI*2);ctx.arc(p.sx+4,y,1.8,0,Math.PI*2);ctx.fill();ctx.restore();
   }
 }
+const worldTracks=[];
+let trackAnchorX=null,trackAnchorY=null;
+function updateWorldTracks(){
+  if(!player.walking){trackAnchorX=player.x;trackAnchorY=player.y;return;}
+  if(trackAnchorX===null){trackAnchorX=player.x;trackAnchorY=player.y;return;}
+  if(Math.hypot(player.x-trackAnchorX,player.y-trackAnchorY)>.42){
+    worldTracks.push({x:player.x,y:player.y,dir:player.dir,life:18,maxLife:18});
+    if(worldTracks.length>90)worldTracks.shift();
+    trackAnchorX=player.x;trackAnchorY=player.y;
+  }
+}
+function updateWorldTracksFade(dt){
+  for(let i=worldTracks.length-1;i>=0;i--){worldTracks[i].life-=dt;if(worldTracks[i].life<=0)worldTracks.splice(i,1);}
+}
+function drawWorldTracks(){
+  for(const tr of worldTracks){
+    const p=gridToScreenGround(tr.x,tr.y),a=Math.max(0,tr.life/tr.maxLife)*.22;
+    ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#253d2d';
+    ctx.translate(p.sx,p.sy);ctx.rotate(['E','W'].includes(tr.dir)?0:Math.PI/2);
+    ctx.beginPath();ctx.ellipse(-4,1,2.1,4,0,0,Math.PI*2);ctx.ellipse(4,1,2.1,4,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+}
+function seasonTint(){
+  const season=Math.floor((Date.now()/1000/240)%4);
+  const tints=['rgba(126,190,112,.055)','rgba(65,150,78,.045)','rgba(218,125,48,.075)','rgba(190,218,238,.12)'];
+  ctx.fillStyle=tints[season];ctx.fillRect(0,0,cssW,cssH);
+}
 function drawAshPlayer(p){
   const gx=Math.max(0,Math.min(tiles[0].length-1,Math.round(p.x))),gy=Math.max(0,Math.min(tiles.length-1,Math.round(p.y)));
   const {sx,sy}=gridToScreenGround(p.x,p.y),groundY=sy-tileHeight(tiles[gy][gx].type);
@@ -1783,11 +1810,13 @@ function render(){
     drawDetailedIsoTile(p.sx, p.sy, type, tileHeight(type), t.gx, t.gy);
   }
 
+  seasonTint();
   // 2. Boden-Flora: bereits gefilterte statische Dekoration zeichnen.
   for(let i = 0; i < decorCache.length; i++){
     drawGroundDecor(decorCache[i]);
   }
 
+  drawWorldTracks();
   // 3. Tiefensortierte Entitäten: Einträge und Sortierfunktion werden wiederverwendet.
   renderEntityCount = 0;
   const entityRange2 = (VIEW_RADIUS + 2) * (VIEW_RADIUS + 2);
@@ -2557,6 +2586,7 @@ function update(dt){
     if(walkable(Math.round(nx), Math.round(player.y))) player.x = nx;
     if(walkable(Math.round(player.x), Math.round(ny))) player.y = ny;
     ensureWorldChunks();
+    updateWorldTracks();
 
     player.animT += dt;
     if(Math.random() < dt*5) spawnFx(player.x,player.y,'dust',1);
@@ -2594,6 +2624,7 @@ function loop(now){
   if(gameStarted){
     update(dt);
     updateFx(dt);
+    updateWorldTracksFade(dt);
     updateLeaves(dt);
     updateBirds(dt);
     render();
