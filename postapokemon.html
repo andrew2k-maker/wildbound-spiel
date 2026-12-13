@@ -207,7 +207,7 @@ body.low-health:after{content:"";position:fixed;inset:0;pointer-events:none;z-in
 #questPanel .qTitle{display:none}
 #companionInfo{pointer-events:auto;padding:6px 9px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--panel-border);font-size:11px}
 #minimap{pointer-events:auto;top:104px;right:10px;width:clamp(82px,22vw,112px);height:auto;aspect-ratio:1;border:3px solid white;border-radius:50%;background:#286b7c;object-fit:cover;overflow:hidden;cursor:pointer;box-shadow:0 5px 18px rgba(0,0,0,.3)}
-#placeHint{top:calc(50% + 66px);font-size:11px;max-width:90vw;text-align:center}
+#placeHint{top:auto;bottom:calc(18px + env(safe-area-inset-bottom) + clamp(180px,52vw,225px));font-size:11px;max-width:90vw;text-align:center}
 #joystickLayer{left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:22;opacity:.85;pointer-events:none}
 #joyBase{width:clamp(118px,34vw,148px);height:clamp(118px,34vw,148px);border:3px solid rgba(255,255,255,.95);background:rgba(9,24,31,.72);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #joyKnob{width:56px;height:56px;top:50%;left:50%;margin:-28px 0 0 -28px;background:linear-gradient(145deg,#fff,#b9c9cc);border:3px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.35)}
@@ -249,6 +249,7 @@ body.low-health:after{content:"";position:fixed;inset:0;pointer-events:none;z-in
 
 
 /* Follow-up UI refinement */
+body.menu-open #actionButtons,body.menu-open #joystickLayer{visibility:hidden}
 #questPanel{min-height:34px;max-width:min(54vw,220px);overflow:hidden;cursor:pointer;transition:max-width .18s,background .18s}
 #questPanel:not(.expanded) .qText{display:none}
 #questPanel:not(.expanded) .qTitle{display:inline;font-size:10px;font-weight:800}
@@ -285,6 +286,7 @@ button:focus-visible,.buildOption:focus-visible{outline:3px solid #fff;outline-o
  #actionButtons{bottom:calc(12px + env(safe-area-inset-bottom))}
 }
 @media (orientation:landscape) and (max-height:430px){
+ #placeHint{bottom:calc(5px + env(safe-area-inset-bottom) + 160px)}
  #hud{padding:5px}
  #charBadge{max-width:210px}
  #questPanel,#companionInfo{font-size:10px;padding:4px 7px}
@@ -1802,23 +1804,23 @@ bindTap(document.getElementById('btnAttack'), doAttack);
 bindTap(document.getElementById('btnBuild'), () => { if(placementMode) cancelPlacement(); else toggleBuildMenu(); });
 bindTap(document.getElementById('btnSettings'), toggleSettings);
 bindTap(document.getElementById('btnCompanion'), () => { if(companion) showToast(companion.name+' folgt dir 🐾'); });
-bindTap(document.getElementById('minimap'), () => { document.getElementById('mapOverlay').classList.remove('hidden'); drawBigMap(); });
+bindTap(document.getElementById('minimap'), () => { document.getElementById('mapOverlay').classList.remove('hidden'); syncMenuState(); drawBigMap(); });
 bindTap(document.getElementById('questPanel'), () => {
   questExpanded=!questExpanded; document.getElementById('questPanel').classList.toggle('expanded',questExpanded);
   clearTimeout(questCollapseTO);
   if(questExpanded) questCollapseTO=setTimeout(()=>{questExpanded=false;document.getElementById('questPanel').classList.remove('expanded')},4500);
 });
-bindTap(document.getElementById('mapClose'), () => document.getElementById('mapOverlay').classList.add('hidden'));
+bindTap(document.getElementById('mapClose'), () => {document.getElementById('mapOverlay').classList.add('hidden');syncMenuState();});
 
 document.querySelectorAll('.buildOption').forEach(el => {
   bindTap(el, () => selectBuildType(el.dataset.build));
 });
 bindTap(document.getElementById('buildClose'), () => {
   document.getElementById('buildMenu').classList.add('hidden');
-  cancelPlacement();
+  cancelPlacement(); syncMenuState();
 });
 bindTap(document.getElementById('settingsClose'), () => {
-  document.getElementById('settingsModal').classList.add('hidden');
+  document.getElementById('settingsModal').classList.add('hidden'); syncMenuState();
 });
 bindTap(document.getElementById('respawnBtn'), () => {
   if(!window.confirm('Neue Welt starten? Dein Fortschritt geht verloren.')) return;
@@ -1830,8 +1832,9 @@ document.addEventListener('visibilitychange', () => { if(document.hidden) saveGa
 window.addEventListener('beforeunload', () => saveGame(true));
 document.getElementById('soundToggle').addEventListener('change', e => { soundOn = e.target.checked; });
 
-function toggleBuildMenu(){ const m=document.getElementById('buildMenu'); m.classList.toggle('hidden'); if(!m.classList.contains('hidden')) document.getElementById('settingsModal').classList.add('hidden'); }
-function toggleSettings(){ const m=document.getElementById('settingsModal'); m.classList.toggle('hidden'); if(!m.classList.contains('hidden')) document.getElementById('buildMenu').classList.add('hidden'); }
+function syncMenuState(){const open=['buildMenu','settingsModal','mapOverlay'].some(id=>!document.getElementById(id).classList.contains('hidden'));document.body.classList.toggle('menu-open',open);}
+function toggleBuildMenu(){ const m=document.getElementById('buildMenu'); m.classList.toggle('hidden'); if(!m.classList.contains('hidden')) document.getElementById('settingsModal').classList.add('hidden'); syncMenuState(); }
+function toggleSettings(){ const m=document.getElementById('settingsModal'); m.classList.toggle('hidden'); if(!m.classList.contains('hidden')) document.getElementById('buildMenu').classList.add('hidden'); syncMenuState(); }
 
 bindTap(document.getElementById('startBtn'), () => {
   document.getElementById('startOverlay').classList.add('hidden');
