@@ -1079,12 +1079,15 @@ function drawDetailedCreature(c){
 /* ============================================================
    TILES, DEKOR & GEBÄUDE RENDERER
    ============================================================ */
+let waterFrameTime = 0, waterFrameColor = '#2b7ec9';
+function isLandTile(x, y){
+  return x >= 0 && y >= 0 && x < WORLD_SIZE && y < WORLD_SIZE && tiles[y][x].type !== 'water';
+}
 function drawDetailedIsoTile(sx, sy, type, h, gx, gy){
   const topY = sy - h;
   if(type === 'water'){
-    const time = Date.now() / 350;
-    const wave = Math.sin(time + gx * 0.8 + gy * 0.8) * 1.5;
-    ctx.fillStyle = mixHex('#0d1b3a', '#2b7ec9', 1 - nightFactor() * 0.7);
+    const wave = Math.sin(waterFrameTime + gx * 0.8 + gy * 0.8) * 1.5;
+    ctx.fillStyle = waterFrameColor;
     ctx.beginPath();
     ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx + HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.lineTo(sx - HW, topY + wave);
     ctx.closePath(); ctx.fill();
@@ -1093,12 +1096,11 @@ function drawDetailedIsoTile(sx, sy, type, h, gx, gy){
     ctx.fillRect(sx - 4, topY + wave - 2, 8, 2); ctx.fillRect(sx + 8, topY + wave + 2, 6, 2);
 
     // Uferschaum an Landgrenzen
-    const isLand = (x, y) => (x >= 0 && y >= 0 && x < WORLD_SIZE && y < WORLD_SIZE) && tiles[y][x].type !== 'water';
     ctx.strokeStyle = 'rgba(235, 250, 255, 0.75)'; ctx.lineWidth = 2;
-    if(isLand(gx - 1, gy)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx - HW, topY + wave); ctx.stroke(); }
-    if(isLand(gx + 1, gy)){ ctx.beginPath(); ctx.moveTo(sx + HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
-    if(isLand(gx, gy - 1)){ ctx.beginPath(); ctx.moveTo(sx - HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
-    if(isLand(gx, gy + 1)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx + HW, topY + wave); ctx.stroke(); }
+    if(isLandTile(gx - 1, gy)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx - HW, topY + wave); ctx.stroke(); }
+    if(isLandTile(gx + 1, gy)){ ctx.beginPath(); ctx.moveTo(sx + HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
+    if(isLandTile(gx, gy - 1)){ ctx.beginPath(); ctx.moveTo(sx - HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
+    if(isLandTile(gx, gy + 1)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx + HW, topY + wave); ctx.stroke(); }
     return;
   }
 
@@ -1295,6 +1297,8 @@ function drawIsoCube(sx, sy, baseColor, h){
    ============================================================ */
 let terrainCacheKey = '', terrainCache = [];
 function render(){
+  waterFrameTime = performance.now() / 350;
+  waterFrameColor = mixHex('#0d1b3a', '#2b7ec9', 1 - nightFactor() * 0.7);
   ctx.clearRect(0, 0, cssW, cssH);
   
   const sky = skyGradient();
