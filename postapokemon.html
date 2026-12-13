@@ -1043,7 +1043,7 @@ function doInteract(){
 
   if(bestKind === 'object'){
     if(best.type === 'tree'){
-      best.hp--; const w = 2 + Math.floor(Math.random() * 3);
+      best.hp--; best.shakeT=0.32; best.lastHit=performance.now(); const w = 2 + Math.floor(Math.random() * 3);
       player.wood += w; addXp(1); sfxChop();
       showToast(best.hp <= 0 ? 'Baum gefällt! 🪵' : `+${w} 🪵`);
     } else if(best.type === 'rock'){
@@ -1347,13 +1347,22 @@ function drawObject(o){
   const a=groundAnchor(o.gx,o.gy),sx=a.sx,gy=a.sy;
   const seed=hash(o.gx,o.gy),wind=Math.sin(performance.now()/1250+seed*9)*1.6;
   if(o.type==='tree'){
+    if(o.hp<=0){
+      ctx.fillStyle='rgba(18,34,22,.22)';ctx.beginPath();ctx.ellipse(sx+5,gy+2,23,6,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#795039';ctx.beginPath();ctx.roundRect(sx-20,gy-7,39,9,4);ctx.fill();
+      ctx.strokeStyle='#b98558';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx-14,gy-4);ctx.lineTo(sx+15,gy-4);ctx.stroke();
+      ctx.fillStyle='#d5b17b';circle(sx-20,gy-2,4.5);ctx.strokeStyle='#81583d';ctx.lineWidth=1;ctx.beginPath();ctx.arc(sx-20,gy-2,2.6,0,Math.PI*2);ctx.stroke();
+      for(let n=0;n<5;n++){const q=hash(o.gx+n*7,o.gy+13);ctx.fillStyle=n%2?'#4b8b45':'#75ad51';circle(sx-17+q*34,gy-9-q*4,2+q*2);}
+      return;
+    }
     ctx.fillStyle='rgba(18,34,22,.24)';ctx.beginPath();ctx.ellipse(sx+5,gy+3,20,7,0,0,Math.PI*2);ctx.fill();
     // Stamm mit Lichtkante und kleinen Wurzeln.
     const trunk=o.sub==='birch'?'#e4d7b4':'#795039',edge=o.sub==='birch'?'#fff0cf':'#a8754d';
     ctx.fillStyle=trunk;ctx.beginPath();ctx.moveTo(sx-4,gy-2);ctx.lineTo(sx-3,gy-31);ctx.lineTo(sx+3,gy-33);ctx.lineTo(sx+5,gy-2);ctx.closePath();ctx.fill();
     ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx-2,gy-28);ctx.lineTo(sx-1,gy-5);ctx.stroke();
     ctx.strokeStyle=trunk;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx-2,gy-3);ctx.lineTo(sx-8,gy);ctx.moveTo(sx+2,gy-3);ctx.lineTo(sx+8,gy);ctx.stroke();
-    ctx.save();ctx.translate(sx,gy-31);ctx.rotate(wind*.018);
+    const shake=(o.shakeT||0)>0?Math.sin(performance.now()/24)*Math.min(.13,o.shakeT*.42):0;
+    ctx.save();ctx.translate(sx,gy-31);ctx.rotate(wind*.018+shake);
     if(o.sub==='pine'){
       for(let n=0;n<3;n++){const y=-n*12,r=19-n*4;
         ctx.fillStyle=['#245b3c','#2d7547','#438e55'][n];ctx.beginPath();ctx.moveTo(0,y-23);ctx.lineTo(r,y+2);ctx.lineTo(-r,y+2);ctx.closePath();ctx.fill();
@@ -1391,7 +1400,10 @@ function drawObject(o){
     ctx.beginPath();ctx.moveTo(sx-8,gy-14);ctx.lineTo(sx+8,gy-3);ctx.moveTo(sx+8,gy-14);ctx.lineTo(sx-8,gy-3);ctx.stroke();
     if(o.hp<o.maxHp)drawHpBar(sx,gy-24,o.hp/o.maxHp,22);
   }else if(o.type==='ruin_pillar'){
+    ctx.fillStyle='rgba(18,34,22,.2)';ctx.beginPath();ctx.ellipse(sx+2,gy+2,19,6,0,0,Math.PI*2);ctx.fill();
     drawIsoCube(sx,gy-2,o.looted?'#576574':'#8395a7',32);
+    ctx.strokeStyle='#477d4c';ctx.lineWidth=2.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(sx-13,gy-5);ctx.quadraticCurveTo(sx-20,gy-18,sx-12,gy-29);ctx.moveTo(sx-17,gy-15);ctx.lineTo(sx-21,gy-19);ctx.moveTo(sx-12,gy-24);ctx.lineTo(sx-7,gy-28);ctx.stroke();
+    for(let n=0;n<4;n++){const q=hash(o.gx+n*3,o.gy-n*5);ctx.fillStyle=n%2?'#65766e':'#9aa49a';ctx.beginPath();ctx.moveTo(sx-19+n*10,gy+1);ctx.lineTo(sx-16+n*10,gy-4-q*3);ctx.lineTo(sx-12+n*10,gy+1);ctx.closePath();ctx.fill();}
     ctx.strokeStyle='rgba(40,54,61,.65)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx-5,gy-27);ctx.lineTo(sx-1,gy-20);ctx.lineTo(sx-5,gy-14);ctx.moveTo(sx+5,gy-25);ctx.lineTo(sx+2,gy-19);ctx.stroke();
     ctx.fillStyle=o.looted?'#9aa5a9':'#ffe49a';circle(sx+6,gy-34,2.4);
   }
@@ -1501,6 +1513,21 @@ function queueRenderEntity(type, entity, depth){
   renderEntityCount++;
 }
 function compareRenderEntities(a, b){ return a.depth - b.depth; }
+
+function drawCloudShadows(){
+  const t=performance.now()*.000012;
+  ctx.save();
+  for(let i=0;i<4;i++){
+    const x=((i*.37+t*.13)%1.35-.16)*cssW;
+    const y=cssH*(.18+(i%3)*.27)+Math.sin(t*2+i*4)*12;
+    const w=cssW*(.18+(i%2)*.07),h=cssH*.035;
+    ctx.fillStyle='rgba(30,53,49,.055)';
+    ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.ellipse(x-w*.35,y-2,w*.48,h*.72,0,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.ellipse(x+w*.32,y+1,w*.42,h*.68,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
 
 function render(){
   waterFrameTime = performance.now() / 350;
@@ -1628,6 +1655,7 @@ function render(){
   // Leichte Atmosphäre ohne teure, pro Frame neu erzeugte Radialgradienten.
   drawLeaves();
   drawBirds();
+  drawCloudShadows();
 
   // 7. Nacht: Sterne und Abdunklung
   drawNightOverlay();
