@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>postapokemon – Abenteuer in der Wildnis</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b111e; touch-action:none; overscroll-behavior:none; font-family:'Courier New', monospace; }
+  #world { position:fixed; top:0; left:0; width:100%; height:100%; touch-action:none; display:block; }
+
+  /* ---------- HUD (Wildbound RPG-Stil) ---------- */
+  #hud { position:fixed; top:0; left:0; right:0; padding:10px 14px; display:flex; flex-direction:column; gap:8px; pointer-events:none; z-index:20; }
+  .hudTopBar { display:flex; align-items:center; justify-content:space-between; max-width:960px; width:100%; }
+  
+  #charBadge {
+    display:flex; align-items:center; gap:8px;
+    background:rgba(14, 22, 34, 0.92); border:2px solid #3b629b;
+    border-radius:6px; padding:4px 10px 4px 4px; box-shadow:0 4px 10px rgba(0,0,0,0.7);
+  }
+  #avatarBox {
+    width:40px; height:40px; border:2px solid #e74c3c; border-radius:4px;
+    background:#1f2e47; display:flex; align-items:center; justify-content:center;
+    font-size:22px; overflow:hidden;
+  }
+  .statBars { display:flex; flex-direction:column; gap:3px; min-width:130px; }
+  .nameRow { display:flex; justify-content:space-between; font-size:11px; font-weight:bold; color:#fff; text-shadow:1px 1px 0 #000; }
+  .barTrack { position:relative; width:100%; height:10px; background:#0a0e17; border:1px solid #486581; border-radius:2px; overflow:hidden; }
+  #hpBar { height:100%; width:100%; background:linear-gradient(90deg, #e74c3c, #ff7675); transition:width .15s; }
+  #enBar { height:100%; width:100%; background:linear-gradient(90deg, #f1c40f, #ffeaa7); }
+  
+  #resBar { display:flex; gap:6px; flex-wrap:wrap; }
+  .resItem {
+    background:rgba(14, 22, 34, 0.92); border:1.5px solid #486581; border-radius:4px;
+    padding:3px 8px; color:#fff; font-size:12px; font-weight:bold;
+    display:flex; align-items:center; gap:4px; text-shadow:1px 1px 0 #000;
+  }
+  
+  #companionInfo {
+    background:rgba(14, 22, 34, 0.92); border:1.5px solid #ffeaa7; border-radius:4px;
+    padding:4px 8px; color:#fff; font-size:11px; display:flex; align-items:center; gap:6px; width:fit-content;
+  }
+  #compHpBar { width:55px; height:6px; background:#000; border:1px solid #fff; border-radius:2px; overflow:hidden; }
+  #compHpFill { height:100%; background:#2ecc71; width:100%; }
+  .hidden { display:none !important; }
+
+  /* ---------- Joystick ---------- */
+  #joystickLayer { position:fixed; left:50%; bottom:120px; transform:translateX(-50%); z-index:15; pointer-events:none; opacity:0.5; transition:opacity .15s; }
+  #joystickLayer.active { opacity:0.95; }
+  #joyBase { width:96px; height:96px; border-radius:50%; background:rgba(30,50,80,0.4); border:3px solid rgba(130,180,255,0.6); position:relative; }
+  #joyKnob { width:42px; height:42px; border-radius:50%; background:radial-gradient(#5da0ff, #2463eb); border:2px solid #fff; position:absolute; top:27px; left:27px; transition:transform .02s linear; }
+
+  /* ---------- Aktions-Buttons ---------- */
+  #actionButtons { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); display:flex; gap:12px; z-index:20; padding-bottom:env(safe-area-inset-bottom); }
+  .actionBtn { width:56px; height:56px; border-radius:50%; background:rgba(18,28,44,0.9); border:2px solid rgba(255,255,255,0.7); color:#fff; font-size:22px; display:flex; align-items:center; justify-content:center; touch-action:manipulation; cursor:pointer; box-shadow:0 4px 8px rgba(0,0,0,0.5); }
+  .actionBtn:active { background:rgba(255,255,255,0.3); }
+
+  /* ---------- Bau-Menü ---------- */
+  #buildMenu { position:fixed; left:50%; bottom:200px; transform:translateX(-50%); background:rgba(12,18,28,0.96); border:2px solid #5da0ff; border-radius:8px; padding:12px; display:flex; gap:12px; align-items:center; z-index:25; box-shadow:0 6px 16px rgba(0,0,0,0.8); }
+  .buildOption { width:84px; display:flex; flex-direction:column; align-items:center; gap:3px; color:#fff; font-size:24px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.4); border-radius:6px; padding:8px 4px; cursor:pointer; }
+  .buildOption span { font-size:11px; }
+  .buildOption small { font-size:10px; color:#ffd93d; }
+  #buildClose { background:#e74c3c; color:#fff; border:1px solid #fff; width:30px; height:30px; border-radius:4px; font-size:13px; align-self:flex-start; cursor:pointer; }
+
+  #placeHint { position:fixed; top:75px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.85); color:#ffe27a; padding:6px 14px; border:2px solid #ffe27a; border-radius:4px; font-size:12px; z-index:25; }
+
+  /* ---------- Einstellungen & Overlays ---------- */
+  #settingsModal { position:fixed; inset:0; background:rgba(0,0,0,0.75); display:flex; align-items:center; justify-content:center; z-index:30; }
+  #settingsBox { background:#161d2a; border:2px solid #486581; border-radius:8px; padding:22px; width:270px; color:#fff; display:flex; flex-direction:column; gap:14px; }
+  #settingsBox h2 { font-size:16px; }
+  #settingsBox label { font-size:13px; display:flex; align-items:center; gap:8px; }
+  #settingsBox button { background:#2a3b53; color:#fff; border:1px solid #fff; border-radius:4px; padding:8px; font-size:12px; cursor:pointer; }
+
+  #toast { position:fixed; bottom:270px; left:50%; transform:translateX(-50%); background:rgba(10,16,26,0.9); color:#fff; padding:7px 16px; font-size:12px; border:1px solid rgba(255,255,255,0.6); border-radius:4px; opacity:0; transition:opacity .2s; z-index:26; white-space:nowrap; }
+  #toast.show { opacity:1; }
+  #levelUpToast { position:fixed; top:36%; left:50%; transform:translate(-50%,-50%) scale(0.8); color:#ffd93d; font-size:32px; font-weight:bold; text-shadow:2px 2px 0 #000, -1px -1px 0 #000; opacity:0; transition:opacity .3s, transform .3s; z-index:27; }
+  #levelUpToast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+
+  #dmgFlash { position:fixed; inset:0; background:rgba(231,76,60,0.35); opacity:0; pointer-events:none; z-index:40; transition:opacity .1s; }
+  #dmgFlash.show { opacity:1; }
+
+  #startOverlay { position:fixed; inset:0; background:rgba(7,11,18,0.95); z-index:50; display:flex; align-items:center; justify-content:center; }
+  #startBox { max-width:440px; width:88%; color:#fff; text-align:center; }
+  #startBox h1 { font-size:24px; color:#5da0ff; text-shadow:2px 2px 0 #000; margin-bottom:8px; letter-spacing:1px; }
+  #startBox p { font-size:12px; line-height:1.6; margin-bottom:10px; color:#cfd9e8; }
+  #startBox .legend { text-align:left; font-size:11px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.25); border-radius:6px; padding:10px 14px; margin-bottom:16px; }
+  #startBox .legend div { margin-bottom:4px; }
+  #startBtn { background:#2563eb; color:#fff; border:2px solid #fff; border-radius:6px; padding:12px 28px; font-size:15px; font-weight:bold; cursor:pointer; }
+
+  /* ---------- Tagebuch, Uhr & Karte ---------- */
+  #clock { position:relative; }
+  #questPanel {
+    background:rgba(14, 22, 34, 0.92); border:1.5px solid #ffeaa7; border-radius:6px;
+    padding:6px 10px; color:#fff; font-size:11px; line-height:1.35; width:fit-content; max-width:260px;
+  }
+  #questPanel .qTitle { color:#ffeaa7; font-weight:bold; font-size:10px; letter-spacing:1px; text-transform:uppercase; }
+  #questPanel .qText { color:#fff; }
+  #questPanel .qProg { color:#9ad0ff; }
+  #minimap {
+    position:fixed; top:98px; right:12px; width:132px; height:84px;
+    border:2px solid #486581; border-radius:6px; background:rgba(8,12,20,0.8);
+    z-index:19; pointer-events:none; box-shadow:0 3px 10px rgba(0,0,0,0.6); image-rendering:pixelated;
+  }
+
+/* ---------- POSTAPOKEMON: visuelles Upgrade ---------- */
+:root { color-scheme: dark; --glass:rgba(13,23,37,.78); --line:rgba(183,218,255,.22); --mint:#8ff0c5; --gold:#ffd98a; }
+html,body { font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:#07111d; }
+#hud { padding:clamp(10px,2vw,22px); gap:10px; }
+.hudTopBar { max-width:none; gap:12px; align-items:flex-start; }
+#charBadge,.resItem,#companionInfo,#questPanel {
+  background:linear-gradient(145deg,rgba(17,34,51,.88),rgba(7,17,29,.78));
+  border:1px solid var(--line); border-radius:15px; backdrop-filter:blur(16px);
+  box-shadow:0 12px 32px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.08);
+}
+#charBadge { padding:8px 14px 8px 8px; gap:12px; }
+#avatarBox { width:46px;height:46px;border:1px solid rgba(143,240,197,.65);border-radius:12px;background:linear-gradient(145deg,#244c59,#152b42); }
+.statBars { min-width:clamp(112px,16vw,180px);gap:5px; }
+.nameRow { font:700 12px/1.2 inherit;letter-spacing:.04em;color:#f5fbff;text-shadow:none; }
+.barTrack {height:8px;border:0;border-radius:99px;background:rgba(0,0,0,.42);overflow:hidden}
+#hpBar {background:linear-gradient(90deg,#ff647b,#ff9a79);border-radius:99px;box-shadow:0 0 12px rgba(255,100,123,.25)}
+#enBar {background:linear-gradient(90deg,#53d6b0,#b2f3c4);border-radius:99px}
+#resBar {gap:7px;justify-content:flex-end;max-width:min(64vw,720px)}
+.resItem {padding:7px 10px;font-size:12px;color:#f2f8ff;text-shadow:none;gap:6px}
+#questPanel {padding:9px 13px;max-width:290px;font-size:12px;line-height:1.45}
+#questPanel .qTitle {color:var(--gold);font-size:10px;letter-spacing:.13em}
+#questPanel .qProg {color:var(--mint);font-weight:700}
+#companionInfo {padding:8px 12px;font-size:12px}
+#compHpBar {border:0;border-radius:99px;background:rgba(0,0,0,.4)}
+#compHpFill {border-radius:99px;background:linear-gradient(90deg,#65d99b,#b5f5b5)}
+#minimap {top:clamp(132px,16vh,174px);right:clamp(10px,2vw,22px);width:clamp(112px,15vw,164px);height:auto;aspect-ratio:264/168;border:1px solid rgba(190,224,255,.35);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.32);backdrop-filter:blur(10px)}
+#actionButtons {gap:clamp(8px,1.5vw,14px);bottom:calc(18px + env(safe-area-inset-bottom))}
+.actionBtn {width:clamp(48px,6vw,60px);height:clamp(48px,6vw,60px);border:1px solid rgba(226,245,255,.48);background:linear-gradient(145deg,rgba(28,54,76,.94),rgba(8,20,34,.94));box-shadow:0 10px 24px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.13);font-size:21px;transition:transform .15s,border-color .15s,filter .15s}
+.actionBtn:active {transform:translateY(2px) scale(.96);filter:brightness(1.25);background:rgba(57,111,125,.96)}
+#joystickLayer {opacity:.72}
+#joyBase {background:rgba(13,33,48,.48);border:1px solid rgba(174,235,222,.72);box-shadow:0 8px 26px rgba(0,0,0,.24);backdrop-filter:blur(8px)}
+#joyKnob {background:linear-gradient(145deg,#a4f5d6,#3aa78f);border:2px solid rgba(255,255,255,.8);box-shadow:0 5px 16px rgba(0,0,0,.28)}
+#buildMenu,#settingsBox {background:linear-gradient(145deg,rgba(19,39,57,.97),rgba(7,17,29,.97));border:1px solid rgba(167,220,218,.42);border-radius:18px;box-shadow:0 22px 60px rgba(0,0,0,.5);backdrop-filter:blur(18px)}
+.buildOption {border:1px solid rgba(255,255,255,.16);border-radius:13px;background:rgba(255,255,255,.07);transition:background .15s,transform .15s}
+.buildOption:active {transform:scale(.96);background:rgba(143,240,197,.16)}
+#buildClose {border:0;border-radius:9px;background:#a94e60}
+#placeHint,#toast {background:rgba(8,20,32,.92);border:1px solid rgba(255,217,138,.55);border-radius:99px;box-shadow:0 10px 30px rgba(0,0,0,.3);backdrop-filter:blur(12px);padding:9px 16px}
+#settingsModal {background:rgba(2,8,15,.72);backdrop-filter:blur(8px)}
+#settingsBox {width:min(360px,88vw);padding:24px;color:#f4fbff}
+#settingsBox h2 {font-size:19px;letter-spacing:.02em}
+#settingsBox button,#startBtn {border:1px solid rgba(255,255,255,.25);border-radius:12px;background:linear-gradient(135deg,#237c72,#235b75);color:white;padding:11px 15px;font:700 13px inherit;box-shadow:0 8px 22px rgba(0,0,0,.24)}
+#settingsBox button:active,#startBtn:active {transform:translateY(1px);filter:brightness(1.15)}
+#startOverlay {background:radial-gradient(ellipse at 50% 35%,rgba(38,94,93,.42),transparent 55%),linear-gradient(145deg,rgba(4,13,23,.94),rgba(6,19,30,.98));backdrop-filter:blur(8px)}
+#startBox {max-width:520px;padding:clamp(22px,5vw,42px);border:1px solid rgba(181,231,218,.25);border-radius:26px;background:linear-gradient(145deg,rgba(19,42,55,.82),rgba(7,18,31,.86));box-shadow:0 28px 90px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.09)}
+#startBox h1 {font-size:clamp(30px,6vw,48px);font-weight:900;letter-spacing:.11em;color:#a6f1d2;text-shadow:0 5px 30px rgba(90,222,184,.25);margin-bottom:14px}
+#startBox p {font-size:14px;line-height:1.7;color:#d4e7e8;margin-bottom:18px}
+#startBox .legend {font-size:12px;line-height:1.55;background:rgba(255,255,255,.045);border:1px solid rgba(198,230,224,.15);border-radius:15px;padding:14px 16px;margin-bottom:20px}
+#startBox .legend div {margin-bottom:7px}
+#startBtn {padding:14px 30px;font-size:15px;letter-spacing:.02em;cursor:pointer}
+#levelUpToast {color:#ffe49a;text-shadow:0 4px 24px rgba(255,196,91,.5),2px 2px 0 #000}
+@media (max-width:650px) {
+  #hud {padding:8px;gap:7px}
+  .hudTopBar {flex-wrap:wrap}
+  #charBadge {padding:6px 9px 6px 6px}
+  #avatarBox {width:38px;height:38px;font-size:19px}
+  .statBars {min-width:105px}
+  #resBar {max-width:100%;justify-content:flex-start;gap:5px}
+  .resItem {padding:5px 7px;font-size:11px}
+  #questPanel {max-width:min(62vw,260px);font-size:10px}
+  #minimap {top:158px;right:8px;width:104px}
+  #joystickLayer {bottom:104px}
+  #joyBase {width:88px;height:88px}
+  #joyKnob {top:23px;left:23px}
+  #buildMenu {bottom:174px;gap:7px;padding:9px}
+  .buildOption {width:72px;padding:7px 3px}
+  #toast {bottom:244px;max-width:90vw;white-space:normal;text-align:center}
+}
+
+</style>
+</head>
+<body>
+
+<canvas id="world"></canvas>
+
+<div id="hud">
+  <div class="hudTopBar">
+    <div id="charBadge">
+      <div id="avatarBox">🧢</div>
+      <div class="statBars">
+        <div class="nameRow"><span>Ash</span><span>Lv. <b id="lvlText">1</b></span></div>
+        <div class="barTrack"><div id="hpBar"></div></div>
+        <div class="barTrack"><div id="enBar"></div></div>
+      </div>
+    </div>
+    
+    <div id="resBar">
+      <div class="resItem">🪵 <span id="resWood">0</span></div>
+      <div class="resItem">🪨 <span id="resStone">0</span></div>
+      <div class="resItem">⛏️ <span id="resIron">0</span></div>
+      <div class="resItem">💎 <span id="resCrystal">0</span></div>
+      <div class="resItem">🪙 <span id="resGold">0</span></div>
+      <div class="resItem" id="clock">☀️ 06:30</div>
+    </div>
+  </div>
+
+  <div id="questPanel">
+    <div class="qTitle">🎯 Tagesziel</div>
+    <div><span class="qText" id="questText">Ziel wird geladen…</span><span class="qProg" id="questProg"></span></div>
+  </div>
+
+  <div id="companionInfo" class="hidden">
+    🐾 <span id="compName">Begleiter</span> Lv. <span id="compLvl">1</span>
+    <div id="compHpBar"><div id="compHpFill"></div></div>
+  </div>
+  <canvas id="minimap" width="264" height="168" style="width:132px;height:84px"></canvas>
+</div>
+
+<div id="placeHint" class="hidden">📍 Blick-Richtung = Bauplatz &nbsp;·&nbsp; 👆 zum Platzieren &nbsp;·&nbsp; 🔨 zum Abbrechen</div>
+
+<div id="joystickLayer"><div id="joyBase"><div id="joyKnob"></div></div></div>
+
+<div id="actionButtons">
+  <button id="btnInteract" class="actionBtn" title="Interaktion / Abbau / Zähmen">✋</button>
+  <button id="btnAttack" class="actionBtn" title="Angriff">⚔️</button>
+  <button id="btnBuild" class="actionBtn" title="Bauen">🔨</button>
+  <button id="btnSettings" class="actionBtn" title="Einstellungen">⚙️</button>
+</div>
+
+<div id="buildMenu" class="hidden">
+  <div class="buildOption" data-build="campfire">🔥<span>Feuer</span><small>20🪵</small></div>
+  <div class="buildOption" data-build="shelter">🏠<span>Hütte</span><small>40🪵 20🪨</small></div>
+  <button id="buildClose">✖</button>
+</div>
+
+<div id="settingsModal" class="hidden">
+  <div id="settingsBox">
+    <h2>⚙️ Einstellungen</h2>
+    <label><input type="checkbox" id="soundToggle" checked> 🔊 Soundeffekte</label>
+    <button id="saveBtn">💾 Jetzt speichern</button>
+    <button id="respawnBtn">🔄 Neue Welt &amp; Tiere</button>
+    <button id="settingsClose">Schließen</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="levelUpToast" class="hidden"></div>
+<div id="dmgFlash"></div>
+
+<div id="startOverlay">
+  <div id="startBox">
+    <h1>POSTAPOKEMON</h1>
+    <p>Erkunde eine lebendige Wildnis voller Tiere aus dem Sprite-Sheet: Wölfe, Bären, Füchse, Hirsche, Pandas, Hoppelhasen, Enten, Kühe und mehr!</p>
+    <div class="legend">
+      <div>🕹️ <b>Laufen:</b> Ziehen / WASD (8 Richtungen)</div>
+      <div>✋ <b>Zähmen:</b> Schwäche ein Tier und tippe auf ✋, um es als Begleiter zu gewinnen!</div>
+      <div>⚔️ <b>Kämpfen:</b> Wehre aggressive Raubtiere ab</div>
+      <div>🪵 <b>Sammeln &amp; Bauen:</b> Fälle Holz, baue Erze ab und errichte ein Lager</div>
+      <div>🎯 <b>Tagesziele:</b> oben links führt dich eine Kette kleiner Ziele durch die Wildnis</div>
+      <div>🌙 <b>Tag &amp; Nacht:</b> nachts jagen Raubtiere weiter — am Lagerfeuer bist du sicher</div>
+      <div>💾 <b>Speichern:</b> dein Fortschritt wird automatisch gesichert</div>
+    </div>
+    <button id="startBtn">Abenteuer starten ✨</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   CANVAS SETUP & ISOMETRIE
+   ============================================================ */
+const canvas = document.getElementById('world');
+const ctx = canvas.getContext('2d');
+let cssW = window.innerWidth, cssH = window.innerHeight;
+
+function resize(){
+  cssW = window.innerWidth; cssH = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const TILE_W = 64, TILE_H = 32;
+const HW = TILE_W / 2, HH = TILE_H / 2;
+const CUBE_H = 24, HILL_H = 48, WATER_H = 8;
+const WORLD_SIZE = 54;
+const VIEW_RADIUS = 16;
+
+const DIR_OFFSET = {
+  S:  { gx: 1,  gy: 1 },
+  SW: { gx: 0,  gy: 1 },
+  W:  { gx:-1,  gy: 1 },
+  NW: { gx:-1,  gy: 0 },
+  N:  { gx:-1,  gy:-1 },
+  NE: { gx: 0,  gy:-1 },
+  E:  { gx: 1,  gy:-1 },
+  SE: { gx: 1,  gy: 0 }
+};
+
+/* ============================================================
+   AUDIO & SYNTH-SOUNDS
+   ============================================================ */
+let audioCtx = null, soundOn = true;
+function beep(freq, dur, type, vol){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.value = vol || 0.14;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.08));
+    o.stop(audioCtx.currentTime + (dur || 0.08) + 0.02);
+  }catch(e){}
+}
+function sfxChop(){ beep(330, 0.08, 'square', 0.12); }
+function sfxMine(){ beep(200, 0.09, 'square', 0.14); }
+function sfxAttack(){ beep(180, 0.07, 'sawtooth', 0.12); }
+function sfxHit(){ beep(520, 0.06, 'triangle', 0.14); }
+function sfxDamage(){ beep(95, 0.15, 'sawtooth', 0.18); }
+function sfxBuild(){ beep(260, 0.14, 'triangle', 0.15); }
+function sfxTame(){ beep(440, 0.09, 'sine', 0.15); setTimeout(()=>beep(660, 0.12, 'sine', 0.15), 90); }
+function sfxLevelUp(){ beep(440, 0.1, 'sine', 0.16); setTimeout(()=>beep(550, 0.1, 'sine', 0.16), 100); setTimeout(()=>beep(660, 0.18, 'sine', 0.18), 200); }
+function sfxFail(){ beep(120, 0.2, 'square', 0.1); }
+function sfxCrystal(){ beep(600, 0.1, 'triangle', 0.15); setTimeout(()=>beep(900, 0.15, 'sine', 0.16), 80); }
+
+/* ============================================================
+   PROZEDURALE GENERIERUNG
+   ============================================================ */
+function shade(hex, percent){
+  const num = parseInt(hex.slice(1), 16);
+  let r = (num >> 16) + Math.round(255 * percent / 100);
+  let g = ((num >> 8) & 0xff) + Math.round(255 * percent / 100);
+  let b = (num & 0xff) + Math.round(255 * percent / 100);
+  return '#' + ((1 << 24) + (clamp(r,0,255) << 16) + (clamp(g,0,255) << 8) + clamp(b,0,255)).toString(16).slice(1);
+}
+function circle(x, y, r){ ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill(); }
+function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+let seedVal = Math.random() * 1000;
+function hash(x, y){ const s = Math.sin(x * 127.1 + y * 311.7 + seedVal) * 43758.5453; return s - Math.floor(s); }
+function noise2D(x, y){
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const h00 = hash(xi, yi), h10 = hash(xi + 1, yi), h01 = hash(xi, yi + 1), h11 = hash(xi + 1, yi + 1);
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v;
+}
+
+let tiles = [];
+let objects = [];
+let buildings = [];
+let groundDecor = [];
+let ambientParticles = [];
+
+function tileHeight(type){
+  if(type === 'hill') return HILL_H;
+  if(type === 'water') return WATER_H;
+  return CUBE_H;
+}
+
+function findSpawnTile(preferX, preferY){
+  const cx = (typeof preferX === 'number') ? preferX : WORLD_SIZE / 2;
+  const cy = (typeof preferY === 'number') ? preferY : WORLD_SIZE / 2;
+  // Wichtig: ganzzahlige Kachelkoordinaten, weil Spieler- und Zeichenlogik
+  // die Kachel mit Math.round(player.x/y) bestimmt (kein Halb-Kachel-Versatz).
+  let best = null, bestD = Infinity;
+  for(let gy = 1; gy < WORLD_SIZE - 1; gy++){
+    for(let gx = 1; gx < WORLD_SIZE - 1; gx++){
+      const t = tiles[gy][gx].type;
+      if(t !== 'grass' && t !== 'path' && t !== 'woodpath') continue;
+      if(objects.some(o => o.gx === gx && o.gy === gy && o.hp > 0)) continue;
+      if(buildings.some(b => b.gx === gx && b.gy === gy)) continue;
+      const d = Math.hypot(gx - cx, gy - cy);
+      if(d < bestD){ bestD = d; best = { x: gx, y: gy }; }
+    }
+  }
+  if(!best){
+    for(let gy = 1; gy < WORLD_SIZE - 1; gy++){
+      for(let gx = 1; gx < WORLD_SIZE - 1; gx++){
+        if(tiles[gy][gx].type === 'water') continue;
+        return { x: gx, y: gy };
+      }
+    }
+  }
+  return best || { x: Math.floor(WORLD_SIZE / 2), y: Math.floor(WORLD_SIZE / 2) };
+}
+
+function placePlayerAtSpawn(nearX, nearY){
+  const gx = Math.round(player.x), gy = Math.round(player.y);
+  if(gx >= 0 && gy >= 0 && gx < WORLD_SIZE && gy < WORLD_SIZE && walkable(gx, gy)){
+    player.x = gx; player.y = gy;   // exakt auf die Kachelmitte legen
+    return;
+  }
+  const s = findSpawnTile(typeof nearX === 'number' ? nearX : player.x, typeof nearY === 'number' ? nearY : player.y);
+  player.x = s.x; player.y = s.y;
+  if(!walkable(Math.round(player.x), Math.round(player.y))){
+    player.x = Math.floor(WORLD_SIZE / 2);
+    player.y = Math.floor(WORLD_SIZE / 2);
+  }
+}
+
+function walkable(gx, gy, canSwim = false){
+  if(gx < 0 || gy < 0 || gx >= WORLD_SIZE || gy >= WORLD_SIZE) return false;
+  if(tiles[gy][gx].type === 'water' && !canSwim) return false;
+  if(buildings.some(b => b.gx === gx && b.gy === gy)) return false;
+  return true;
+}
+
+function genWorld(){
+  seedVal = Math.random() * 1000;
+  tiles = []; objects = []; buildings = []; groundDecor = []; ambientParticles = [];
+
+  for(let gy = 0; gy < WORLD_SIZE; gy++){
+    tiles[gy] = [];
+    for(let gx = 0; gx < WORLD_SIZE; gx++){
+      const e = noise2D(gx * 0.07, gy * 0.07);
+      let type = 'grass';
+      if(e < 0.24) type = 'water';
+      else if(e > 0.74) type = 'hill';
+      tiles[gy][gx] = { type };
+    }
+  }
+
+  // Pfade
+  let px = WORLD_SIZE / 2, py = WORLD_SIZE / 2;
+  for(let i = 0; i < 150; i++){
+    const gx = Math.round(px), gy = Math.round(py);
+    if(gx >= 0 && gx < WORLD_SIZE && gy >= 0 && gy < WORLD_SIZE && tiles[gy][gx].type !== 'water'){
+      tiles[gy][gx].type = (i % 8 === 0) ? 'woodpath' : 'path';
+    }
+    const ang = noise2D(i * 0.12, 7.7) * Math.PI * 2;
+    px += Math.cos(ang) * 1.1; py += Math.sin(ang) * 1.1;
+    px = clamp(px, 3, WORLD_SIZE - 4); py = clamp(py, 3, WORLD_SIZE - 4);
+  }
+
+  // Bäume & Erze
+  const treeSubtypes = ['oak', 'pine', 'birch'];
+  for(let gy = 0; gy < WORLD_SIZE; gy++){
+    for(let gx = 0; gx < WORLD_SIZE; gx++){
+      const t = tiles[gy][gx].type;
+      if(t !== 'grass' && t !== 'hill') continue;
+      const distSpawn = Math.hypot(gx - WORLD_SIZE / 2, gy - WORLD_SIZE / 2);
+      if(distSpawn < 4) continue;
+
+      const nTree = noise2D(gx * 0.35 + 50, gy * 0.35 + 50);
+      const nRock = noise2D(gx * 0.45 + 120, gy * 0.45 + 120);
+      const nFlower = noise2D(gx * 0.7 + 200, gy * 0.7 + 200);
+
+      if(nTree > 0.79){
+        const sub = treeSubtypes[Math.floor(hash(gx, gy) * 3)];
+        objects.push({ gx, gy, type: 'tree', sub, hp: 3, maxHp: 3 });
+      } else if(nRock > 0.83){
+        const rVal = hash(gx * 2, gy * 2);
+        if(rVal < 0.20) objects.push({ gx, gy, type: 'crystal', hp: 3, maxHp: 3 });
+        else if(rVal < 0.50) objects.push({ gx, gy, type: 'rock', sub: 'boulder', hp: 3, maxHp: 3 });
+        else objects.push({ gx, gy, type: 'crate', hp: 2, maxHp: 2 });
+      } else if(nFlower > 0.65){
+        const dVal = hash(gx * 3, gy * 3);
+        const decorType = dVal < 0.4 ? 'flower_red' : (dVal < 0.7 ? 'flower_yellow' : 'mushroom');
+        groundDecor.push({ gx, gy, type: decorType });
+      }
+    }
+  }
+
+  // Ruinen
+  let placed = 0, tries = 0;
+  while(placed < 5 && tries < 600){
+    tries++;
+    const gx = Math.floor(Math.random() * WORLD_SIZE), gy = Math.floor(Math.random() * WORLD_SIZE);
+    if(Math.hypot(gx - WORLD_SIZE / 2, gy - WORLD_SIZE / 2) < 8 || tiles[gy][gx].type !== 'grass') continue;
+    if(objects.some(o => o.gx === gx && o.gy === gy)) continue;
+    objects.push({ gx, gy, type: 'ruin_pillar', looted: false });
+    placed++;
+  }
+
+  // Glühwürmchen
+  for(let i = 0; i < 40; i++){
+    ambientParticles.push({
+      x: Math.random() * WORLD_SIZE, y: Math.random() * WORLD_SIZE,
+      z: 5 + Math.random() * 25, phase: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+/* ============================================================
+   TIER-DEFINITIONEN AUS DEM SPRITE-SHEET
+   ============================================================ */
+const ANIMAL_SPECIES = {
+  // 1. Hunde & Raubtiere
+  shepherd: { name: 'Schäferhund', hp: 32, speed: 2.3, atk: 7, aggro: false, size: 1.0 },
+  wolf:     { name: 'Grauwolf',    hp: 35, speed: 2.4, atk: 8, aggro: true,  size: 1.0 },
+  fox:      { name: 'Rotfuchs',    hp: 18, speed: 2.8, atk: 4, aggro: false, size: 0.8 },
+  boar:     { name: 'Wildschwein', hp: 45, speed: 2.2, atk: 9, aggro: true,  size: 1.1 },
+
+  // 2. Kleintiere & Katzen
+  cat:      { name: 'Hauskatze',   hp: 14, speed: 2.6, atk: 3, aggro: false, size: 0.7 },
+  rabbit:   { name: 'Hase',        hp: 10, speed: 3.0, atk: 0, aggro: false, size: 0.6 },
+  squirrel: { name: 'Eichhörnchen',hp: 8,  speed: 3.1, atk: 0, aggro: false, size: 0.5 },
+
+  // 3. Vögel & Wassertiere
+  eagle:    { name: 'Adler',       hp: 24, speed: 2.7, atk: 6, aggro: true,  size: 1.0 },
+  owl:      { name: 'Eule',        hp: 20, speed: 2.4, atk: 5, aggro: false, size: 0.9 },
+  duck:     { name: 'Stockente',   hp: 12, speed: 1.8, atk: 0, aggro: false, size: 0.7, canSwim: true },
+  frog:     { name: 'Laubfrosch',  hp: 8,  speed: 1.9, atk: 0, aggro: false, size: 0.5, canSwim: true },
+  croc:     { name: 'Krokodil',    hp: 55, speed: 1.9, atk: 12,aggro: true,  size: 1.3, canSwim: true },
+
+  // 4. Waldbewohner
+  bear_brown:{ name: 'Braunbär',   hp: 70, speed: 1.9, atk: 14,aggro: true,  size: 1.4 },
+  bear_black:{ name: 'Schwarzbär', hp: 60, speed: 2.0, atk: 12,aggro: true,  size: 1.3 },
+  stag:     { name: 'Hirsch',      hp: 40, speed: 2.9, atk: 6, aggro: false, size: 1.2 },
+
+  // 5. Nutztiere & Spezielles
+  cow:      { name: 'Milchkuh',    hp: 50, speed: 1.4, atk: 4, aggro: false, size: 1.2 },
+  sheep:    { name: 'Schaf',       hp: 25, speed: 1.6, atk: 2, aggro: false, size: 0.9 },
+  piglet:   { name: 'Ferkel',      hp: 20, speed: 2.0, atk: 2, aggro: false, size: 0.8 },
+  horse:    { name: 'Pferd',       hp: 60, speed: 3.3, atk: 7, aggro: false, size: 1.3 },
+  panda:    { name: 'Großer Panda',hp: 80, speed: 1.7, atk: 10,aggro: false, size: 1.3 } // Selten
+};
+
+let creatures = [];
+let companion = null;
+
+function spawnAnimal(speciesKey){
+  const spec = ANIMAL_SPECIES[speciesKey];
+  let gx, gy, tries = 0;
+  do{
+    gx = Math.random() * WORLD_SIZE;
+    gy = Math.random() * WORLD_SIZE;
+    tries++;
+  } while((Math.hypot(gx - player.x, gy - player.y) < 7 || !walkable(Math.floor(gx), Math.floor(gy), spec.canSwim)) && tries < 200);
+
+  creatures.push({
+    id: Math.random().toString(36).slice(2),
+    species: speciesKey,
+    name: spec.name,
+    x: gx, y: gy,
+    hp: spec.hp, maxHp: spec.hp,
+    level: 1, xp: 0, xpNext: 20,
+    state: 'wander',
+    wanderTarget: null,
+    wanderTimer: 0,
+    atkCd: 0,
+    tamed: false,
+    speed: spec.speed,
+    aggro: spec.aggro,
+    canSwim: !!spec.canSwim,
+    hitFlash: 0,
+    animT: Math.random() * 5,
+    dir: Math.random() < 0.5 ? 'E' : 'W'
+  });
+}
+
+function spawnAllAnimals(){
+  creatures = [];
+  // Vielfältige Tierpopulation erzeugen
+  const pool = [
+    'wolf', 'wolf', 'shepherd', 'fox', 'fox', 'boar', 'boar',
+    'bear_brown', 'bear_black', 'stag', 'stag', 'rabbit', 'rabbit', 'rabbit',
+    'cat', 'squirrel', 'duck', 'duck', 'frog', 'croc',
+    'cow', 'cow', 'sheep', 'sheep', 'piglet', 'horse', 'eagle', 'owl', 'panda'
+  ];
+  pool.forEach(k => spawnAnimal(k));
+}
+
+function moveAnimal(c, tx, ty, speed, dt){
+  let dx = tx - c.x, dy = ty - c.y;
+  const dist = Math.hypot(dx, dy);
+  if(dist < 0.05) return;
+  dx /= dist; dy /= dist;
+  c.dir = dx < 0 ? 'W' : 'E';
+
+  const nx = clamp(c.x + dx * speed * dt, 0.5, WORLD_SIZE - 1.5);
+  const ny = clamp(c.y + dy * speed * dt, 0.5, WORLD_SIZE - 1.5);
+  if(walkable(Math.round(nx), Math.round(c.y), c.canSwim)) c.x = nx;
+  if(walkable(Math.round(c.x), Math.round(ny), c.canSwim)) c.y = ny;
+  c.animT += dt;
+}
+
+let respawnTimer = 6;
+function updateCreatures(dt){
+  for(const c of creatures){
+    if(c.hp <= 0) continue;
+    if(c.hitFlash > 0) c.hitFlash -= dt;
+    if(c.atkCd > 0) c.atkCd -= dt;
+    const dPlayer = Math.hypot(c.x - player.x, c.y - player.y);
+
+    // 1. Gezähmter Begleiter
+    if(c.tamed){
+      if(dPlayer > 2.0) moveAnimal(c, player.x, player.y, c.speed * 1.35, dt);
+      let target = null, best = 4.5;
+      for(const o of creatures){
+        if(o === c || o.tamed || o.hp <= 0) continue;
+        const dd = Math.hypot(o.x - c.x, o.y - c.y);
+        if(dd < best){ best = dd; target = o; }
+      }
+      if(target && best < 1.6 && c.atkCd <= 0){
+        const spec = ANIMAL_SPECIES[c.species];
+        const dmg = spec.atk + (c.level - 1) * 3;
+        target.hp -= dmg; c.atkCd = 1.0; target.hitFlash = 0.2;
+        if(target.hp <= 0){
+          addXp(6); addXpToCompanion(10);
+          showToast(`${c.name} hat ${target.name} besiegt!`);
+        }
+      }
+      continue;
+    }
+
+    // 2. Wildtier KI-Verhalten (Jagen, Fliehen, Wandern)
+    if(c.aggro){
+      const aggroRange = 5.5 + nightFactor() * 3.5;
+      const safe = nearCampfire();
+      if(!safe && dPlayer < aggroRange && c.hp > c.maxHp * 0.25) c.state = 'chase';
+      else if(c.hp <= c.maxHp * 0.25) c.state = 'flee';
+      else if(safe || dPlayer > aggroRange + 2.5) c.state = 'wander';
+    } else {
+      if(dPlayer < 3.8 && c.hp < c.maxHp) c.state = 'flee';
+      else c.state = 'wander';
+    }
+
+    if(c.state === 'chase'){
+      if(dPlayer > 1.3){ moveAnimal(c, player.x, player.y, c.speed, dt); }
+      else if(c.atkCd <= 0){
+        const spec = ANIMAL_SPECIES[c.species];
+        player.hp -= spec.atk; c.atkCd = 1.1;
+        flashDamage(); sfxDamage();
+        if(player.hp <= 0) onPlayerDeath();
+        updateHUD();
+      }
+    } else if(c.state === 'flee'){
+      const fx = c.x + (c.x - player.x), fy = c.y + (c.y - player.y);
+      moveAnimal(c, fx, fy, c.speed * 1.25, dt);
+    } else {
+      c.wanderTimer -= dt;
+      if(!c.wanderTarget || c.wanderTimer <= 0){
+        c.wanderTarget = { x: clamp(c.x + (Math.random() * 8 - 4), 1, WORLD_SIZE - 2), y: clamp(c.y + (Math.random() * 8 - 4), 1, WORLD_SIZE - 2) };
+        c.wanderTimer = 2 + Math.random() * 4;
+      }
+      const dd = Math.hypot(c.wanderTarget.x - c.x, c.wanderTarget.y - c.y);
+      if(dd > 0.3) moveAnimal(c, c.wanderTarget.x, c.wanderTarget.y, c.speed * 0.5, dt);
+    }
+  }
+
+  creatures = creatures.filter(c => c.hp > 0);
+  if(companion && companion.hp <= 0) companion = null;
+
+  respawnTimer -= dt;
+  if(respawnTimer <= 0){
+    respawnTimer = 6;
+    if(creatures.length < 28){
+      const keys = Object.keys(ANIMAL_SPECIES);
+      spawnAnimal(keys[Math.floor(Math.random() * keys.length)]);
+    }
+  }
+}
+
+/* ============================================================
+   SPIELER STATS & INTERAKTIONEN
+   ============================================================ */
+const player = {
+  x: WORLD_SIZE / 2, y: WORLD_SIZE / 2,
+  dir: 'S', walking: false, animT: 0,
+  hp: 100, maxHp: 100,
+  level: 1, xp: 0, xpNext: 20,
+  atk: 12, speed: 3.2,
+  wood: 0, stone: 0, iron: 0, crystal: 0, gold: 0,
+  attackCd: 0
+};
+let attackAnimT = 0;
+let interactAnimT = 0;
+let placementMode = null;
+const BUILD_COSTS = { campfire:{wood:20}, shelter:{wood:40, stone:20} };
+
+function addXp(n){
+  player.xp += n;
+  let leveled = false;
+  while(player.xp >= player.xpNext){
+    player.xp -= player.xpNext;
+    player.level++;
+    player.xpNext = Math.floor(player.xpNext * 1.35 + 10);
+    player.maxHp += 10; player.hp = player.maxHp;
+    player.atk += 2;
+    leveled = true;
+  }
+  if(leveled) showLevelUp();
+  updateHUD();
+}
+
+function addXpToCompanion(n){
+  if(!companion) return;
+  companion.xp = (companion.xp || 0) + n;
+  companion.xpNext = companion.xpNext || 20;
+  while(companion.xp >= companion.xpNext){
+    companion.xp -= companion.xpNext;
+    companion.xpNext = Math.floor(companion.xpNext * 1.3 + 8);
+    companion.level = (companion.level || 1) + 1;
+    companion.maxHp += 8; companion.hp = companion.maxHp;
+    showToast(`${companion.name} ist jetzt Level ${companion.level}!`);
+  }
+}
+
+function onPlayerDeath(){
+  sfxFail();
+  player.hp = player.maxHp;
+  const shelter = nearestShelter();
+  if(shelter){
+    player.x = shelter.gx + 0.5; player.y = shelter.gy + 0.5;
+    showToast('Besiegt! Du erwachst in deiner Hütte...');
+  } else {
+    const s = findSpawnTile(WORLD_SIZE / 2, WORLD_SIZE / 2);
+    player.x = s.x; player.y = s.y;
+    showToast('Besiegt! Du erwachst im Lager...');
+  }
+  player.wood = Math.floor(player.wood * 0.5);
+  player.stone = Math.floor(player.stone * 0.5);
+  updateHUD();
+}
+
+function doInteract(){
+  if(placementMode){ tryPlaceBuilding(); return; }
+  interactAnimT = 0.25;
+
+  let best = null, bestD = 1.6, bestKind = null;
+  for(const o of objects){
+    if(o.type === 'ruin_pillar' && o.looted) continue;
+    if((o.type === 'tree' || o.type === 'rock' || o.type === 'crystal' || o.type === 'crate') && o.hp <= 0) continue;
+    const d = Math.hypot(o.gx + 0.5 - player.x, o.gy + 0.5 - player.y);
+    if(d < bestD){ bestD = d; best = o; bestKind = 'object'; }
+  }
+  for(const c of creatures){
+    if(c.hp <= 0 || c.tamed) continue;
+    // Zähmbar wenn geschwächt oder friedlich
+    if(c.aggro && c.hp > c.maxHp * 0.4) continue;
+    const d = Math.hypot(c.x - player.x, c.y - player.y);
+    if(d < bestD){ bestD = d; best = c; bestKind = 'creature'; }
+  }
+
+  if(!best){ showToast('Nichts in Reichweite'); return; }
+
+  if(bestKind === 'object'){
+    if(best.type === 'tree'){
+      best.hp--; const w = 2 + Math.floor(Math.random() * 3);
+      player.wood += w; addXp(1); sfxChop();
+      showToast(best.hp <= 0 ? 'Baum gefällt! 🪵' : `+${w} 🪵`);
+    } else if(best.type === 'rock'){
+      best.hp--; const s = 2 + Math.floor(Math.random() * 3);
+      player.stone += s; addXp(1); sfxMine();
+      if(Math.random() < 0.30){ player.iron += 1; showToast('+1 ⛏️ Eisenerz'); }
+      else showToast(best.hp <= 0 ? 'Fels abgebaut! 🪨' : `+${s} 🪨`);
+    } else if(best.type === 'crystal'){
+      best.hp--; const cry = 1 + Math.floor(Math.random() * 2);
+      player.crystal += cry; addXp(3); sfxCrystal();
+      showToast(best.hp <= 0 ? 'Kristallader erschöpft! 💎' : `+${cry} 💎 Kristall`);
+    } else if(best.type === 'crate'){
+      best.hp--; sfxChop();
+      if(best.hp <= 0){
+        player.wood += 5; player.iron += 1; addXp(2);
+        showToast('Kiste geöffnet: +5🪵 +1⛏️');
+      }
+    } else if(best.type === 'ruin_pillar'){
+      best.looted = true;
+      const iron = 3 + Math.floor(Math.random() * 4), gold = 2 + Math.floor(Math.random() * 3);
+      player.iron += iron; player.gold += gold; addXp(20); sfxCrystal();
+      showToast(`Ruinen-Schatz geborgen: +${iron}⛏️ +${gold}🪙`);
+    }
+    updateHUD();
+  } else if(bestKind === 'creature'){
+    if(companion){ showToast('Du hast bereits einen Begleiter!'); return; }
+    const chance = 0.70;
+    if(Math.random() < chance){
+      best.tamed = true; best.level = 1; best.xp = 0; best.xpNext = 20;
+      companion = best;
+      sfxTame();
+      showToast(`${best.name} erfolgreich gezähmt! 🐾`);
+    } else {
+      sfxFail();
+      showToast('Zähmen fehlgeschlagen...');
+      best.state = 'flee';
+    }
+  }
+}
+
+function doAttack(){
+  if(player.attackCd > 0) return;
+  player.attackCd = 0.38;
+  attackAnimT = 0.22;
+  sfxAttack();
+
+  for(const c of creatures){
+    if(c.hp <= 0 || c.tamed) continue;
+    const d = Math.hypot(c.x - player.x, c.y - player.y);
+    if(d < 1.6){
+      c.hp -= player.atk; c.hitFlash = 0.2; sfxHit();
+      if(c.aggro) c.state = c.hp > c.maxHp * 0.25 ? 'chase' : 'flee';
+      else c.state = 'flee';
+      if(c.hp <= 0){
+        showToast(`${c.name} besiegt! +XP`);
+        addXp(c.aggro ? 12 : 5);
+        if(Math.random() < 0.4) player.wood += 1;
+        updateHUD();
+      }
+    }
+  }
+}
+
+function selectBuildType(type){
+  placementMode = type;
+  document.getElementById('buildMenu').classList.add('hidden');
+  document.getElementById('placeHint').classList.remove('hidden');
+}
+function cancelPlacement(){
+  placementMode = null;
+  document.getElementById('placeHint').classList.add('hidden');
+}
+function tryPlaceBuilding(){
+  const off = DIR_OFFSET[player.dir] || { gx: 1, gy: 1 };
+  const gx = Math.round(player.x) + off.gx, gy = Math.round(player.y) + off.gy;
+  if(gx < 0 || gy < 0 || gx >= WORLD_SIZE || gy >= WORLD_SIZE){ showToast('Außerhalb der Welt'); sfxFail(); return; }
+  if(!walkable(gx, gy) || tiles[gy][gx].type === 'hill'){ showToast('Hier kann nicht gebaut werden'); sfxFail(); return; }
+  if(objects.some(o => o.gx === gx && o.gy === gy) || buildings.some(b => b.gx === gx && b.gy === gy)){ showToast('Feld blockiert'); sfxFail(); return; }
+  const cost = BUILD_COSTS[placementMode];
+  for(const k in cost){ if(player[k] < cost[k]){ showToast('Nicht genug Ressourcen'); sfxFail(); return; } }
+  for(const k in cost){ player[k] -= cost[k]; }
+  buildings.push({ gx, gy, type: placementMode });
+  sfxBuild();
+  showToast(placementMode === 'campfire' ? 'Lagerfeuer entfacht! 🔥' : 'Blockhütte errichtet! 🏠');
+  cancelPlacement();
+  updateHUD();
+}
+
+/* ============================================================
+   PROJEKTION & KAMERA
+   ============================================================ */
+let camOriginX = 0, camOriginY = 0;
+function updateCamera(){
+  const flatSX = (player.x - player.y) * HW;
+  const flatSY = (player.x + player.y) * HH;
+  camOriginX = cssW / 2 - flatSX;
+  camOriginY = cssH * 0.5 - flatSY - 35;
+}
+function gridToScreenGround(gx, gy){
+  return { sx: (gx - gy) * HW + camOriginX, sy: (gx + gy) * HH + camOriginY };
+}
+function groundAnchor(gx, gy){
+  const gxi = clamp(Math.round(gx), 0, WORLD_SIZE - 1), gyi = clamp(Math.round(gy), 0, WORLD_SIZE - 1);
+  const { sx, sy } = gridToScreenGround(gx, gy);
+  const h = tileHeight(tiles[gyi][gxi].type);
+  return { sx, sy: sy - h };
+}
+
+/* ============================================================
+   PIXEL-ART RENDERER FÜR ALLE TIERE DES SPRITE-SHEETS
+   ============================================================ */
+function drawHpBar(sx, sy, pct, width){
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(sx - width/2 - 1, sy - 1, width + 2, 6);
+  ctx.fillStyle = pct > 0.5 ? '#2ecc71' : (pct > 0.25 ? '#f1c40f' : '#e74c3c');
+  ctx.fillRect(sx - width/2, sy, Math.max(0, width * pct), 4);
+}
+
+function drawDetailedCreature(c){
+  const gx = clamp(Math.floor(c.x), 0, WORLD_SIZE - 1), gy = clamp(Math.floor(c.y), 0, WORLD_SIZE - 1);
+  const { sx, sy } = gridToScreenGround(c.x, c.y);
+  const h = tileHeight(tiles[gy][gx].type);
+  const groundY = sy - h;
+
+  const isSwimming = tiles[gy][gx].type === 'water' && c.canSwim;
+
+  // 1. Schatten (nur an Land)
+  if(!isSwimming){
+    ctx.fillStyle = 'rgba(10,20,30,0.4)';
+    ctx.beginPath(); ctx.ellipse(sx, groundY + 2, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.save();
+  const flip = c.dir === 'W' ? -1 : 1;
+  ctx.translate(sx, 0); ctx.scale(flip, 1); ctx.translate(-sx, 0);
+
+  const flash = c.hitFlash > 0;
+  const walkPhase = Math.sin(c.animT * 12);
+  const legL = walkPhase * 4;
+  const legR = -walkPhase * 4;
+
+  const k = c.species;
+
+  if(k === 'wolf' || k === 'shepherd'){
+    // Hunde & Wölfe
+    const coat = flash ? '#fff' : (k === 'shepherd' ? '#d39e55' : '#8395a7');
+    const saddle = flash ? '#fff' : (k === 'shepherd' ? '#2c3e50' : '#576574');
+    ctx.fillStyle = coat;
+    ctx.fillRect(sx - 12, groundY - 16, 24, 12); // Rumpf
+    ctx.fillStyle = saddle; ctx.fillRect(sx - 8, groundY - 17, 14, 5); // Rückenmuster
+    ctx.fillStyle = coat; ctx.fillRect(sx + 8, groundY - 22, 9, 10); // Kopf & Schnauze
+    ctx.fillRect(sx + 10, groundY - 26, 4, 5); // Ohren
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 14, groundY - 17, 3, 3); // Schnauze weiß
+    // Beine
+    ctx.fillStyle = coat;
+    ctx.fillRect(sx - 10, groundY - 5 + legL, 4, 6 - legL);
+    ctx.fillRect(sx + 6, groundY - 5 + legR, 4, 6 - legR);
+    // Schwanz
+    ctx.fillRect(sx - 16, groundY - 18, 5, 4);
+
+  } else if(k === 'fox'){
+    // Fuchs (Orange mit weißer Schwanzspitze)
+    ctx.fillStyle = flash ? '#fff' : '#e67e22';
+    ctx.fillRect(sx - 10, groundY - 13, 20, 9);
+    ctx.fillRect(sx + 7, groundY - 18, 7, 7);
+    ctx.fillRect(sx + 8, groundY - 22, 3, 4);
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 10, groundY - 14, 4, 3); // Brust/Schnauze
+    // Buschiger Schwanz mit weißer Spitze
+    ctx.fillStyle = flash ? '#fff' : '#e67e22'; ctx.fillRect(sx - 15, groundY - 16, 6, 6);
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx - 18, groundY - 15, 4, 4);
+    // Beine
+    ctx.fillStyle = '#2c3e50';
+    ctx.fillRect(sx - 8, groundY - 5 + legL, 3, 5); ctx.fillRect(sx + 5, groundY - 5 + legR, 3, 5);
+
+  } else if(k === 'boar'){
+    // Wildschwein (Stämmig mit Hauern)
+    ctx.fillStyle = flash ? '#fff' : '#4e342e';
+    ctx.fillRect(sx - 14, groundY - 18, 28, 14);
+    ctx.fillRect(sx + 9, groundY - 16, 8, 10);
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 14, groundY - 10, 3, 4); // Hauer
+    ctx.fillStyle = '#3e2723';
+    ctx.fillRect(sx - 10, groundY - 5 + legL, 5, 6); ctx.fillRect(sx + 6, groundY - 5 + legR, 5, 6);
+
+  } else if(k === 'bear_brown' || k === 'bear_black'){
+    // Braun- / Schwarzbär (Groß & massiv)
+    const bCol = flash ? '#fff' : (k === 'bear_brown' ? '#5d4037' : '#212121');
+    ctx.fillStyle = bCol;
+    ctx.fillRect(sx - 18, groundY - 24, 36, 20); // Großer Rumpf
+    ctx.fillRect(sx + 12, groundY - 22, 12, 13); // Kopf
+    ctx.fillRect(sx + 14, groundY - 26, 4, 5); // Runde Ohren
+    ctx.fillStyle = flash ? '#fff' : '#8d6e63'; ctx.fillRect(sx + 20, groundY - 16, 5, 5); // Schnauze
+    ctx.fillStyle = bCol;
+    ctx.fillRect(sx - 14, groundY - 5 + legL, 7, 7); ctx.fillRect(sx + 8, groundY - 5 + legR, 7, 7);
+
+  } else if(k === 'stag'){
+    // Hirsch mit Geweih
+    ctx.fillStyle = flash ? '#fff' : '#a0522d';
+    ctx.fillRect(sx - 14, groundY - 22, 28, 14);
+    ctx.fillRect(sx + 10, groundY - 32, 6, 16); // Langer Hals
+    ctx.fillRect(sx + 12, groundY - 34, 8, 8); // Kopf
+    // Geweih
+    ctx.fillStyle = '#d7ccc8';
+    ctx.fillRect(sx + 12, groundY - 42, 2, 9);
+    ctx.fillRect(sx + 14, groundY - 40, 5, 2);
+    ctx.fillRect(sx + 10, groundY - 38, 4, 2);
+    // Schlanke Beine
+    ctx.fillStyle = '#8d6e63';
+    ctx.fillRect(sx - 11, groundY - 9 + legL, 3, 10); ctx.fillRect(sx + 8, groundY - 9 + legR, 3, 10);
+
+  } else if(k === 'rabbit'){
+    // Hase (Hoppelnd)
+    const hopY = Math.abs(walkPhase) * 4;
+    ctx.fillStyle = flash ? '#fff' : '#d7a15c';
+    ctx.fillRect(sx - 6, groundY - 10 - hopY, 12, 8);
+    ctx.fillRect(sx + 3, groundY - 14 - hopY, 6, 6);
+    // Lange Ohren
+    ctx.fillStyle = '#f8c291'; ctx.fillRect(sx + 3, groundY - 21 - hopY, 2, 8);
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx - 8, groundY - 8 - hopY, 3, 3); // Puschelschwanz
+
+  } else if(k === 'cat' || k === 'squirrel'){
+    // Katze / Eichhörnchen
+    const col = flash ? '#fff' : (k === 'squirrel' ? '#d35400' : '#7f8c8d');
+    ctx.fillStyle = col;
+    ctx.fillRect(sx - 8, groundY - 11, 16, 8);
+    ctx.fillRect(sx + 5, groundY - 15, 6, 6);
+    // Schwanz
+    if(k === 'squirrel'){
+      ctx.fillRect(sx - 14, groundY - 19, 7, 12); // Riesen-Buschschwanz
+    } else {
+      ctx.fillRect(sx - 12, groundY - 14, 4, 7); // Katzenschwanz
+    }
+
+  } else if(k === 'cow'){
+    // Milchkuh (Schwarz-Weiß gefleckt)
+    ctx.fillStyle = flash ? '#fff' : '#f5f6fa';
+    ctx.fillRect(sx - 16, groundY - 22, 32, 16);
+    ctx.fillStyle = '#2f3542'; // Flecken
+    ctx.fillRect(sx - 10, groundY - 22, 8, 9); ctx.fillRect(sx + 4, groundY - 18, 7, 8);
+    ctx.fillStyle = '#f5f6fa'; ctx.fillRect(sx + 12, groundY - 24, 9, 11);
+    ctx.fillStyle = '#ffb8b8'; ctx.fillRect(sx + 18, groundY - 18, 5, 5); // Maul
+    ctx.fillStyle = '#747d8c'; ctx.fillRect(sx + 13, groundY - 27, 3, 4); // Hörner
+    ctx.fillStyle = '#2f3542';
+    ctx.fillRect(sx - 12, groundY - 7 + legL, 4, 8); ctx.fillRect(sx + 8, groundY - 7 + legR, 4, 8);
+
+  } else if(k === 'sheep'){
+    // Schaf (Wollig & Weiß)
+    ctx.fillStyle = flash ? '#fff' : '#f1f2f6';
+    circle(sx, groundY - 14, 11); circle(sx - 6, groundY - 12, 8); circle(sx + 5, groundY - 12, 8);
+    ctx.fillStyle = '#2f3542'; ctx.fillRect(sx + 8, groundY - 17, 7, 7); // Dunkler Kopf
+    ctx.fillRect(sx - 6, groundY - 4 + legL, 3, 5); ctx.fillRect(sx + 4, groundY - 4 + legR, 3, 5);
+
+  } else if(k === 'piglet'){
+    // Ferkel (Rosa mit Ringelschwanz)
+    ctx.fillStyle = flash ? '#fff' : '#ffb8b8';
+    ctx.fillRect(sx - 10, groundY - 13, 20, 10);
+    ctx.fillRect(sx + 7, groundY - 15, 7, 7);
+    ctx.fillStyle = '#ff85a2'; ctx.fillRect(sx + 12, groundY - 12, 4, 4); // Rüssel
+    ctx.fillStyle = '#ffb8b8';
+    ctx.fillRect(sx - 7, groundY - 4 + legL, 3, 5); ctx.fillRect(sx + 5, groundY - 4 + legR, 3, 5);
+
+  } else if(k === 'horse'){
+    // Pferd
+    ctx.fillStyle = flash ? '#fff' : '#8b4513';
+    ctx.fillRect(sx - 16, groundY - 24, 32, 16);
+    ctx.fillRect(sx + 11, groundY - 34, 7, 18); // Hals
+    ctx.fillRect(sx + 14, groundY - 36, 9, 8); // Kopf
+    ctx.fillStyle = '#2c1e11'; ctx.fillRect(sx + 9, groundY - 36, 4, 14); // Mähne
+    ctx.fillStyle = '#8b4513';
+    ctx.fillRect(sx - 12, groundY - 9 + legL, 4, 10); ctx.fillRect(sx + 9, groundY - 9 + legR, 4, 10);
+
+  } else if(k === 'duck'){
+    // Ente (Schwimmend oder Watschelnd)
+    ctx.fillStyle = flash ? '#fff' : '#57606f';
+    ctx.fillRect(sx - 7, groundY - 9, 14, 7);
+    ctx.fillStyle = '#2ed573'; ctx.fillRect(sx + 4, groundY - 14, 5, 6); // Grüner Kopf
+    ctx.fillStyle = '#ffa502'; ctx.fillRect(sx + 8, groundY - 11, 4, 3); // Gelber Schnabel
+    if(!isSwimming){
+      ctx.fillStyle = '#ffa502'; ctx.fillRect(sx - 3, groundY - 3 + legL, 3, 4); ctx.fillRect(sx + 2, groundY - 3 + legR, 3, 4);
+    }
+
+  } else if(k === 'frog'){
+    // Frosch (Grün mit Sprunganimation)
+    const frogHop = Math.abs(walkPhase) * 3;
+    ctx.fillStyle = flash ? '#fff' : '#2ed573';
+    ctx.fillRect(sx - 5, groundY - 7 - frogHop, 10, 6);
+    circle(sx + 3, groundY - 8 - frogHop, 3);
+    circle(sx - 3, groundY - 8 - frogHop, 3);
+
+  } else if(k === 'croc'){
+    // Krokodil (Flach & Schuppig)
+    ctx.fillStyle = flash ? '#fff' : '#2d572c';
+    ctx.fillRect(sx - 18, groundY - 10, 36, 8);
+    ctx.fillRect(sx + 14, groundY - 9, 12, 5); // Langer Kiefer
+    ctx.fillStyle = '#1b3b1b'; ctx.fillRect(sx - 14, groundY - 12, 24, 3); // Rückenschuppen
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 20, groundY - 6, 3, 2); // Zähne
+
+  } else if(k === 'eagle' || k === 'owl'){
+    // Adler / Eule (Flügel schlagend)
+    const wingY = Math.sin(c.animT * 15) * 5;
+    ctx.fillStyle = flash ? '#fff' : (k === 'eagle' ? '#5d4037' : '#795548');
+    ctx.fillRect(sx - 7, groundY - 18, 14, 11);
+    ctx.fillStyle = k === 'eagle' ? '#f5f6fa' : '#d7ccc8'; ctx.fillRect(sx + 3, groundY - 22, 6, 6); // Kopf
+    ctx.fillStyle = '#ffa502'; ctx.fillRect(sx + 8, groundY - 20, 4, 3); // Schnabel
+    // Flügel
+    ctx.fillStyle = flash ? '#fff' : '#3e2723';
+    ctx.beginPath();
+    ctx.moveTo(sx - 4, groundY - 16); ctx.lineTo(sx - 15, groundY - 24 + wingY); ctx.lineTo(sx - 6, groundY - 11);
+    ctx.closePath(); ctx.fill();
+
+  } else if(k === 'panda'){
+    // Großer Panda (Selten & knuffig)
+    ctx.fillStyle = flash ? '#fff' : '#f5f6fa';
+    ctx.fillRect(sx - 14, groundY - 20, 28, 16); // Weißer Bauch
+    ctx.fillStyle = '#2f3542';
+    ctx.fillRect(sx - 15, groundY - 21, 10, 18); ctx.fillRect(sx + 5, groundY - 21, 8, 18); // Schwarze Schultern/Beine
+    ctx.fillStyle = '#f5f6fa'; ctx.fillRect(sx + 9, groundY - 22, 10, 11); // Kopf
+    ctx.fillStyle = '#2f3542';
+    ctx.fillRect(sx + 14, groundY - 19, 3, 3); // Schwarzes Auge
+    ctx.fillRect(sx + 10, groundY - 25, 4, 4); // Schwarze Ohren
+  }
+
+  ctx.restore();
+
+  // Statusbalken & Zähm-Stern
+  drawHpBar(sx, groundY - 32, c.hp / c.maxHp, 28);
+  if(c.tamed){
+    ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd700'; ctx.fillText('★', sx, groundY - 36);
+  }
+}
+
+/* ============================================================
+   TILES, DEKOR & GEBÄUDE RENDERER
+   ============================================================ */
+function drawDetailedIsoTile(sx, sy, type, h, gx, gy){
+  const topY = sy - h;
+  if(type === 'water'){
+    const time = Date.now() / 350;
+    const wave = Math.sin(time + gx * 0.8 + gy * 0.8) * 1.5;
+    ctx.fillStyle = mixHex('#0d1b3a', '#2b7ec9', 1 - nightFactor() * 0.7);
+    ctx.beginPath();
+    ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx + HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.lineTo(sx - HW, topY + wave);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(180, 235, 255, 0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillRect(sx - 4, topY + wave - 2, 8, 2); ctx.fillRect(sx + 8, topY + wave + 2, 6, 2);
+
+    // Uferschaum an Landgrenzen
+    const isLand = (x, y) => (x >= 0 && y >= 0 && x < WORLD_SIZE && y < WORLD_SIZE) && tiles[y][x].type !== 'water';
+    ctx.strokeStyle = 'rgba(235, 250, 255, 0.75)'; ctx.lineWidth = 2;
+    if(isLand(gx - 1, gy)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx - HW, topY + wave); ctx.stroke(); }
+    if(isLand(gx + 1, gy)){ ctx.beginPath(); ctx.moveTo(sx + HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
+    if(isLand(gx, gy - 1)){ ctx.beginPath(); ctx.moveTo(sx - HW, topY + wave); ctx.lineTo(sx, topY + HH + wave); ctx.stroke(); }
+    if(isLand(gx, gy + 1)){ ctx.beginPath(); ctx.moveTo(sx, topY - HH + wave); ctx.lineTo(sx + HW, topY + wave); ctx.stroke(); }
+    return;
+  }
+
+  let topColor = '#5fa943', dirtLeft = '#63472c', dirtRight = '#4e3722';
+  if(type === 'hill'){ topColor = '#72be48'; dirtLeft = '#6e543c'; dirtRight = '#58422f'; }
+  else if(type === 'path'){ topColor = '#a88458'; dirtLeft = '#57422f'; dirtRight = '#443324'; }
+  else if(type === 'woodpath'){ topColor = '#b57942'; dirtLeft = '#6b431e'; dirtRight = '#523316'; }
+
+  const tint = (hash(gx, gy) - 0.5) * 7;
+  ctx.fillStyle = shade(topColor, tint);
+  ctx.beginPath();
+  ctx.moveTo(sx, topY - HH); ctx.lineTo(sx + HW, topY); ctx.lineTo(sx, topY + HH); ctx.lineTo(sx - HW, topY);
+  ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = dirtLeft;
+  ctx.beginPath();
+  ctx.moveTo(sx - HW, topY); ctx.lineTo(sx, topY + HH); ctx.lineTo(sx, sy + HH); ctx.lineTo(sx - HW, sy);
+  ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = dirtRight;
+  ctx.beginPath();
+  ctx.moveTo(sx + HW, topY); ctx.lineTo(sx, topY + HH); ctx.lineTo(sx, sy + HH); ctx.lineTo(sx + HW, sy);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawGroundDecor(d){
+  const a = groundAnchor(d.gx, d.gy);
+  if(d.type === 'flower_red'){
+    ctx.fillStyle = '#2d7a27'; ctx.fillRect(a.sx - 1, a.sy - 5, 2, 5);
+    ctx.fillStyle = '#e74c3c'; circle(a.sx, a.sy - 6, 3.5);
+  } else if(d.type === 'flower_yellow'){
+    ctx.fillStyle = '#2d7a27'; ctx.fillRect(a.sx - 1, a.sy - 4, 2, 4);
+    ctx.fillStyle = '#f1c40f'; circle(a.sx, a.sy - 5, 3.2);
+  } else if(d.type === 'mushroom'){
+    ctx.fillStyle = '#f5f6fa'; ctx.fillRect(a.sx - 1, a.sy - 4, 3, 4);
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath(); ctx.arc(a.sx, a.sy - 5, 4.5, Math.PI, 0); ctx.fill();
+  }
+}
+
+function drawObject(o){
+  const a = groundAnchor(o.gx, o.gy);
+  if(o.type === 'tree'){
+    ctx.fillStyle = 'rgba(12, 26, 16, 0.18)';
+    ctx.beginPath(); ctx.ellipse(a.sx + 4, a.sy + 2, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+    if(o.sub === 'pine'){
+      ctx.fillStyle = '#533824'; ctx.fillRect(a.sx - 3, a.sy - 16, 6, 16);
+      const tiers = [{ y: -16, r: 18, h: 14, col: '#1e5f38' }, { y: -26, r: 14, h: 12, col: '#277847' }, { y: -35, r: 9, h: 12, col: '#349b5c' }];
+      for(const t of tiers){
+        ctx.fillStyle = t.col;
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy + t.y - t.h); ctx.lineTo(a.sx + t.r, a.sy + t.y); ctx.lineTo(a.sx - t.r, a.sy + t.y); ctx.closePath(); ctx.fill();
+      }
+    } else if(o.sub === 'birch'){
+      ctx.fillStyle = '#e8ecf1'; ctx.fillRect(a.sx - 3, a.sy - 30, 6, 30);
+      ctx.fillStyle = '#2c3e50'; ctx.fillRect(a.sx - 3, a.sy - 22, 4, 2); ctx.fillRect(a.sx - 1, a.sy - 12, 4, 2);
+      ctx.fillStyle = '#456b2d'; circle(a.sx, a.sy - 40, 19);
+      ctx.fillStyle = '#9ad35a'; circle(a.sx, a.sy - 41, 17);
+      ctx.fillStyle = '#b6e07a'; circle(a.sx - 6, a.sy - 46, 7);
+    } else {
+      ctx.fillStyle = '#5d4037'; ctx.fillRect(a.sx - 4, a.sy - 28, 8, 28);
+      ctx.fillStyle = '#2e7d32'; circle(a.sx, a.sy - 42, 22);
+      ctx.fillStyle = '#388e3c'; circle(a.sx - 10, a.sy - 34, 15); circle(a.sx + 10, a.sy - 36, 16);
+    }
+    if(o.hp < o.maxHp) drawHpBar(a.sx, a.sy - 66, o.hp / o.maxHp, 30);
+  } else if(o.type === 'rock'){
+    drawIsoCube(a.sx, a.sy - 2, '#78909c', 16);
+    if(o.hp < o.maxHp) drawHpBar(a.sx, a.sy - 28, o.hp / o.maxHp, 26);
+  } else if(o.type === 'crystal'){
+    const pulse = Math.sin(Date.now() / 200 + o.gx) * 2;
+    ctx.fillStyle = 'rgba(170, 70, 250, 0.25)'; circle(a.sx, a.sy - 14, 18 + pulse);
+    ctx.fillStyle = '#9b59b6';
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy - 26); ctx.lineTo(a.sx + 8, a.sy - 4); ctx.lineTo(a.sx - 8, a.sy - 4); ctx.closePath(); ctx.fill();
+    if(o.hp < o.maxHp) drawHpBar(a.sx, a.sy - 32, o.hp / o.maxHp, 26);
+  } else if(o.type === 'crate'){
+    drawIsoCube(a.sx, a.sy - 2, '#9c6634', 14);
+    if(o.hp < o.maxHp) drawHpBar(a.sx, a.sy - 24, o.hp / o.maxHp, 22);
+  } else if(o.type === 'ruin_pillar'){
+    drawIsoCube(a.sx, a.sy - 2, o.looted ? '#576574' : '#8395a7', 32);
+    ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(o.looted ? '🗿' : '✨', a.sx, a.sy - 36);
+  }
+}
+
+function drawBuilding(b){
+  const a = groundAnchor(b.gx, b.gy);
+  const sx = a.sx, groundY = a.sy;
+  if(b.type === 'campfire'){
+    const nf = nightFactor();
+    if(nf > 0.05){
+      const r = 130 * (0.55 + 0.45 * nf);
+      const glow = ctx.createRadialGradient(sx, groundY - 14, 6, sx, groundY - 14, r);
+      glow.addColorStop(0, `rgba(255,170,70,${0.38 * nf})`);
+      glow.addColorStop(1, 'rgba(255,170,70,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(sx, groundY - 14, r, 0, Math.PI * 2); ctx.fill();
+    }
+    drawIsoCube(sx, groundY, '#4b6584', 8);
+    const flick = Math.sin(Date.now() / 90 + b.gx * 3.1) * 3;
+    ctx.fillStyle = 'rgba(255, 140, 40, 0.4)'; circle(sx, groundY - 16, 26 + flick);
+    ctx.fillStyle = '#ff5722';
+    ctx.beginPath();
+    ctx.moveTo(sx, groundY - 32 - flick);
+    ctx.quadraticCurveTo(sx + 11, groundY - 18, sx + 5, groundY - 7);
+    ctx.quadraticCurveTo(sx - 11, groundY - 18, sx, groundY - 32 - flick);
+    ctx.closePath(); ctx.fill();
+  } else if(b.type === 'shelter'){
+    drawIsoCube(sx, groundY, '#a07855', 36);
+    const roofBaseY = groundY - 36;
+    const rw = HW + 8, rh = HH + 6, apexY = roofBaseY - 32;
+    ctx.fillStyle = '#b33927';
+    ctx.beginPath(); ctx.moveTo(sx, roofBaseY - rh); ctx.lineTo(sx + rw, roofBaseY); ctx.lineTo(sx, apexY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#831e11';
+    ctx.beginPath(); ctx.moveTo(sx, roofBaseY - rh); ctx.lineTo(sx - rw, roofBaseY); ctx.lineTo(sx, apexY); ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawAshPlayer(p){
+  const gx = clamp(Math.round(p.x), 0, WORLD_SIZE - 1), gy = clamp(Math.round(p.y), 0, WORLD_SIZE - 1);
+  const { sx, sy } = gridToScreenGround(p.x, p.y);
+  const h = tileHeight(tiles[gy][gx].type);
+  const groundY = sy - h;
+
+  ctx.fillStyle = 'rgba(10,20,30,0.45)';
+  ctx.beginPath(); ctx.ellipse(sx, groundY + 2, 13, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.save();
+  const isMoving = p.walking;
+  const stepOffsetL = isMoving ? Math.sin(p.animT * 14) * 4 : 0;
+  const stepOffsetR = isMoving ? -Math.sin(p.animT * 14) * 4 : 0;
+  const bobY = isMoving ? Math.abs(Math.cos(p.animT * 14)) * 2 : 0;
+
+  const isWest = p.dir === 'W' || p.dir === 'NW' || p.dir === 'SW';
+  const flip = isWest ? -1 : 1;
+  ctx.translate(sx, 0); ctx.scale(flip, 1); ctx.translate(-sx, 0);
+
+  const isBack = p.dir === 'N' || p.dir === 'NW' || p.dir === 'NE';
+  const py = groundY - bobY;
+
+  // Kleidung & Körper
+  ctx.fillStyle = '#2c436d';
+  ctx.fillRect(sx - 7, py - 14 + stepOffsetL, 5, 9 - stepOffsetL);
+  ctx.fillRect(sx + 2, py - 14 + stepOffsetR, 5, 9 - stepOffsetR);
+  ctx.fillStyle = '#d32f2f';
+  ctx.fillRect(sx - 8, py - 5 + stepOffsetL, 6, 4); ctx.fillRect(sx + 2, py - 5 + stepOffsetR, 6, 4);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(sx - 8, py - 2 + stepOffsetL, 6, 2); ctx.fillRect(sx + 2, py - 2 + stepOffsetR, 6, 2);
+
+  ctx.fillStyle = '#2962ff'; ctx.fillRect(sx - 8, py - 30, 16, 17);
+  if(!isBack){
+    ctx.fillStyle = '#f5f6fa'; ctx.fillRect(sx - 2, py - 29, 4, 15);
+    ctx.fillStyle = '#ffb300'; ctx.fillRect(sx - 8, py - 17, 16, 2);
+  }
+
+  // Kopf & Mütze
+  ctx.fillStyle = '#ffd1a4'; ctx.fillRect(sx - 7, py - 43, 14, 13);
+  ctx.fillStyle = '#1c1e24';
+  if(isBack){ ctx.fillRect(sx - 8, py - 43, 16, 10); }
+  else { ctx.fillRect(sx - 8, py - 40, 3, 7); ctx.fillRect(sx + 5, py - 40, 3, 7); }
+
+  ctx.fillStyle = '#d32f2f'; ctx.fillRect(sx - 8, py - 48, 16, 7);
+  if(!isBack){
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 4, py - 47, 8, 5);
+    ctx.fillStyle = '#b71c1c'; ctx.fillRect(sx - 2, py - 41, 11, 3);
+  }
+  ctx.restore();
+
+  if(attackAnimT > 0){
+    ctx.save();
+    ctx.strokeStyle = '#5dade2'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(sx + flip * 18, groundY - 26, 18, -0.6, 0.9); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawIsoCube(sx, sy, baseColor, h){
+  const top = shade(baseColor, 22), left = shade(baseColor, -26), right = shade(baseColor, -11);
+  const topY = sy - h;
+  ctx.fillStyle = top;
+  ctx.beginPath();
+  ctx.moveTo(sx, topY - HH); ctx.lineTo(sx + HW, topY); ctx.lineTo(sx, topY + HH); ctx.lineTo(sx - HW, topY);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = left;
+  ctx.beginPath();
+  ctx.moveTo(sx - HW, topY); ctx.lineTo(sx, topY + HH); ctx.lineTo(sx, sy + HH); ctx.lineTo(sx - HW, sy);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = right;
+  ctx.beginPath();
+  ctx.moveTo(sx + HW, topY); ctx.lineTo(sx, topY + HH); ctx.lineTo(sx, sy + HH); ctx.lineTo(sx + HW, sy);
+  ctx.closePath(); ctx.fill();
+}
+
+/* ============================================================
+   HAUPT-RENDERING
+   ============================================================ */
+function render(){
+  ctx.clearRect(0, 0, cssW, cssH);
+  
+  const sky = skyGradient();
+  const grad = ctx.createLinearGradient(0, 0, 0, cssH);
+  grad.addColorStop(0, sky.top); grad.addColorStop(1, sky.bottom);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, cssW, cssH);
+  if(sky.glow > 0.01){
+    const gg = ctx.createLinearGradient(0, cssH * 0.45, 0, cssH);
+    gg.addColorStop(0, 'rgba(255,170,90,0)');
+    gg.addColorStop(1, `rgba(255,150,80,${0.3 * sky.glow})`);
+    ctx.fillStyle = gg; ctx.fillRect(0, cssH * 0.45, cssW, cssH * 0.55);
+  }
+
+  updateCamera();
+
+  const pgx = Math.round(player.x), pgy = Math.round(player.y);
+  const minGX = clamp(pgx - VIEW_RADIUS, 0, WORLD_SIZE - 1), maxGX = clamp(pgx + VIEW_RADIUS, 0, WORLD_SIZE - 1);
+  const minGY = clamp(pgy - VIEW_RADIUS, 0, WORLD_SIZE - 1), maxGY = clamp(pgy + VIEW_RADIUS, 0, WORLD_SIZE - 1);
+
+  // 1. Terrain
+  const tileList = [];
+  for(let gy = minGY; gy <= maxGY; gy++){
+    for(let gx = minGX; gx <= maxGX; gx++){
+      if(Math.hypot(gx - player.x, gy - player.y) > VIEW_RADIUS) continue;
+      tileList.push({ gx, gy });
+    }
+  }
+  tileList.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+  for(const t of tileList){
+    const { sx, sy } = gridToScreenGround(t.gx, t.gy);
+    const type = tiles[t.gy][t.gx].type;
+    drawDetailedIsoTile(sx, sy, type, tileHeight(type), t.gx, t.gy);
+  }
+
+  // 2. Boden-Flora
+  for(const d of groundDecor){
+    if(Math.hypot(d.gx - player.x, d.gy - player.y) > VIEW_RADIUS) continue;
+    drawGroundDecor(d);
+  }
+
+  // 3. Tiefensortierte Entitäten (Objekte, Gebäude, Tiere, Ash)
+  const ents = [];
+  for(const o of objects){
+    if((o.type === 'tree' || o.type === 'rock' || o.type === 'crystal' || o.type === 'crate') && o.hp <= 0) continue;
+    if(Math.hypot(o.gx - player.x, o.gy - player.y) > VIEW_RADIUS + 2) continue;
+    ents.push({ depth: o.gx + o.gy, draw: () => drawObject(o) });
+  }
+  for(const b of buildings){
+    if(Math.hypot(b.gx - player.x, b.gy - player.y) > VIEW_RADIUS + 2) continue;
+    ents.push({ depth: b.gx + b.gy + 0.4, draw: () => drawBuilding(b) });
+  }
+  for(const c of creatures){
+    if(c.hp <= 0) continue;
+    if(Math.hypot(c.x - player.x, c.y - player.y) > VIEW_RADIUS + 2) continue;
+    ents.push({ depth: c.x + c.y + 0.2, draw: () => drawDetailedCreature(c) });
+  }
+  ents.push({ depth: player.x + player.y + 0.3, draw: () => drawAshPlayer(player) });
+
+  ents.sort((a, b) => a.depth - b.depth);
+  for(const e of ents) e.draw();
+
+  // 4. Glühwürmchen (nur in der Dämmerung und nachts sichtbar)
+  const fireflyAlpha = 0.25 + 0.75 * nightFactor();
+  for(const p of ambientParticles){
+    p.phase += 0.03;
+    const { sx, sy } = gridToScreenGround(p.x, p.y);
+    const fx = sx + Math.cos(p.phase * 0.7) * 4;
+    const fy = sy - p.z + Math.sin(p.phase) * 6;
+    ctx.globalAlpha = fireflyAlpha * (0.55 + 0.45 * Math.sin(p.phase * 2.3));
+    ctx.fillStyle = 'rgba(255, 244, 170, 1)';
+    circle(fx, fy, 1.7);
+    ctx.globalAlpha = fireflyAlpha * 0.22;
+    ctx.fillStyle = 'rgba(255, 240, 140, 1)';
+    circle(fx, fy, 4.2);
+  }
+  ctx.globalAlpha = 1;
+
+  // 5. Bauplatz
+  if(placementMode){
+    const off = DIR_OFFSET[player.dir] || { gx: 1, gy: 1 };
+    const gx = Math.round(player.x) + off.gx, gy = Math.round(player.y) + off.gy;
+    if(gx >= 0 && gy >= 0 && gx < WORLD_SIZE && gy < WORLD_SIZE){
+      const { sx, sy } = gridToScreenGround(gx, gy);
+      ctx.globalAlpha = 0.6;
+      drawIsoCube(sx, sy, placementMode === 'campfire' ? '#e67e22' : '#f39c12', CUBE_H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // 6. Atmosphäre
+  drawCloudShadows();
+  drawLeaves();
+  drawBirds();
+
+  // 7. Nacht: Sterne und Abdunklung
+  drawNightOverlay();
+  drawVignette();
+}
+
+/* ============================================================
+   STEUERUNG & INTERFACE
+   ============================================================ */
+const keys = {};
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if(k === 'e') doInteract();
+  if(k === 'f') doAttack();
+  if(k === 'b') toggleBuildMenu();
+  if(k === 'c') toggleSettings();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+let joyActive = false, joyPointerId = null, joyStartX = 0, joyStartY = 0, joyVecX = 0, joyVecY = 0;
+const JOY_MAX = 42;
+const joystickLayer = document.getElementById('joystickLayer');
+const joyKnob = document.getElementById('joyKnob');
+
+function isUIElement(target){
+  return !!(target.closest && target.closest('.actionBtn, #buildMenu, #settingsModal, #startOverlay, #charBadge'));
+}
+
+window.addEventListener('pointerdown', e => {
+  if(isUIElement(e.target)) return;
+  joyActive = true; joyPointerId = e.pointerId;
+  joyStartX = e.clientX; joyStartY = e.clientY;
+  joystickLayer.classList.add('active');
+});
+window.addEventListener('pointermove', e => {
+  if(!joyActive || e.pointerId !== joyPointerId) return;
+  let dx = e.clientX - joyStartX, dy = e.clientY - joyStartY;
+  const dist = Math.hypot(dx, dy);
+  if(dist > JOY_MAX){ dx = dx / dist * JOY_MAX; dy = dy / dist * JOY_MAX; }
+  joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  if(dist > 4){ joyVecX = dx / JOY_MAX; joyVecY = dy / JOY_MAX; }
+  else { joyVecX = 0; joyVecY = 0; }
+});
+function endJoy(e){
+  if(e.pointerId !== joyPointerId) return;
+  joyActive = false; joyVecX = 0; joyVecY = 0; joyPointerId = null;
+  joyKnob.style.transform = 'translate(0,0)';
+  joystickLayer.classList.remove('active');
+}
+window.addEventListener('pointerup', endJoy);
+window.addEventListener('pointercancel', endJoy);
+
+function bindTap(el, fn){
+  el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
+}
+bindTap(document.getElementById('btnInteract'), doInteract);
+bindTap(document.getElementById('btnAttack'), doAttack);
+bindTap(document.getElementById('btnBuild'), () => { if(placementMode) cancelPlacement(); else toggleBuildMenu(); });
+bindTap(document.getElementById('btnSettings'), toggleSettings);
+
+document.querySelectorAll('.buildOption').forEach(el => {
+  bindTap(el, () => selectBuildType(el.dataset.build));
+});
+bindTap(document.getElementById('buildClose'), () => {
+  document.getElementById('buildMenu').classList.add('hidden');
+  cancelPlacement();
+});
+bindTap(document.getElementById('settingsClose'), () => {
+  document.getElementById('settingsModal').classList.add('hidden');
+});
+bindTap(document.getElementById('respawnBtn'), () => {
+  if(!window.confirm('Neue Welt starten? Dein Fortschritt geht verloren.')) return;
+  resetProgress();
+  showToast('Neue Welt & Tiere generiert!');
+});
+bindTap(document.getElementById('saveBtn'), () => saveGame(false));
+document.addEventListener('visibilitychange', () => { if(document.hidden) saveGame(true); });
+window.addEventListener('beforeunload', () => saveGame(true));
+document.getElementById('soundToggle').addEventListener('change', e => { soundOn = e.target.checked; });
+
+function toggleBuildMenu(){ document.getElementById('buildMenu').classList.toggle('hidden'); }
+function toggleSettings(){ document.getElementById('settingsModal').classList.toggle('hidden'); }
+
+bindTap(document.getElementById('startBtn'), () => {
+  document.getElementById('startOverlay').classList.add('hidden');
+  gameStarted = true;
+  lastT = performance.now();
+  saveGame(true);
+});
+
+let toastTO = null;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTO);
+  toastTO = setTimeout(() => t.classList.remove('show'), 1700);
+}
+function showLevelUp(){
+  sfxLevelUp();
+  const t = document.getElementById('levelUpToast');
+  t.textContent = `⭐ Level ${player.level}!`;
+  t.classList.remove('hidden');
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.classList.add('hidden'), 300); }, 1300);
+}
+function flashDamage(){
+  const d = document.getElementById('dmgFlash');
+  d.classList.add('show');
+  setTimeout(() => d.classList.remove('show'), 140);
+}
+function updateHUD(){
+  document.getElementById('hpBar').style.width = Math.max(0, player.hp / player.maxHp * 100) + '%';
+  document.getElementById('lvlText').textContent = player.level;
+  document.getElementById('resWood').textContent = player.wood;
+  document.getElementById('resStone').textContent = player.stone;
+  document.getElementById('resIron').textContent = player.iron;
+  document.getElementById('resCrystal').textContent = player.crystal;
+  document.getElementById('resGold').textContent = player.gold;
+  const ci = document.getElementById('companionInfo');
+  if(companion){
+    ci.classList.remove('hidden');
+    document.getElementById('compName').textContent = companion.name;
+    document.getElementById('compLvl').textContent = companion.level || 1;
+    document.getElementById('compHpFill').style.width = (companion.hp / companion.maxHp * 100) + '%';
+  } else {
+    ci.classList.add('hidden');
+  }
+  const clockEl = document.getElementById('clock');
+  if(clockEl) clockEl.textContent = clockText();
+  const q = QUEST_CHAIN[questIndex];
+  const qt = document.getElementById('questText');
+  if(qt) qt.textContent = q ? q.text : 'Alle Ziele erreicht — die Wildnis ist dein 🏆';
+  const qp = document.getElementById('questProg');
+  if(qp) qp.textContent = questProgress(q);
+}
+
+
+/* ============================================================
+   TAG & NACHT
+   ============================================================ */
+let worldTime = 0.27;            // 0 = Mitternacht, 0.5 = Mittag
+const DAY_LENGTH = 300;          // Sekunden für einen vollen Tag
+let prevNight = 0;
+
+function updateDayNight(dt){
+  worldTime = (worldTime + dt / DAY_LENGTH) % 1;
+}
+
+function nightFactor(){
+  const sun = Math.cos((worldTime - 0.5) * Math.PI * 2); // 1 um 12 Uhr, -1 um 0 Uhr
+  const day = clamp((sun + 0.3) / 0.6, 0, 1);            // Dämmerung um 6 und 18 Uhr
+  return 1 - day;
+}
+
+function clockText(){
+  const total = Math.floor(worldTime * 24 * 60);
+  const h = Math.floor(total / 60), m = total % 60;
+  const hh = String(h).padStart(2, '0'), mm = String(m).padStart(2, '0');
+  const n = nightFactor();
+  const icon = n > 0.75 ? '🌙' : (n > 0.3 ? '🌇' : '☀️');
+  return `${icon} ${hh}:${mm}`;
+}
+
+function skyGradient(){
+  const n = nightFactor();
+  const top = mixHex('#0b1430', '#3a7bd5', 1 - n);
+  const bottom = mixHex('#141d3a', '#a8e6cf', 1 - n);
+  const glow = clamp(1 - Math.abs(n - 0.5) * 3, 0, 1);
+  return { top, bottom, glow };
+}
+
+function mixHex(a, b, t){
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const r = Math.round(((pa >> 16) & 255) * (1 - t) + ((pb >> 16) & 255) * t);
+  const g = Math.round(((pa >> 8) & 255) * (1 - t) + ((pb >> 8) & 255) * t);
+  const bl = Math.round((pa & 255) * (1 - t) + (pb & 255) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+
+let starField = [];
+function buildStars(){
+  starField = [];
+  for(let i = 0; i < 60; i++){
+    starField.push({ x: Math.random(), y: Math.random(), s: Math.random() < 0.2 ? 2 : 1, a: 0.35 + Math.random() * 0.65 });
+  }
+}
+
+function drawNightOverlay(){
+  const n = nightFactor();
+  if(n <= 0.02) return;
+  if(!starField.length) buildStars();
+  ctx.fillStyle = '#ffffff';
+  for(const st of starField){
+    ctx.globalAlpha = st.a * n;
+    ctx.fillRect(st.x * cssW, st.y * cssH * 0.45, st.s, st.s);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = `rgba(8, 12, 32, ${0.5 * n})`;
+  ctx.fillRect(0, 0, cssW, cssH);
+}
+
+/* ============================================================
+   AUFTRAGSLEITER
+   ============================================================ */
+const QUEST_CHAIN = [
+  { id:'wood',    text:'Sammle 10 Holz',                 reward:{ xp:15 } },
+  { id:'fire',    text:'Baue ein Lagerfeuer',            reward:{ xp:20, stone:10 } },
+  { id:'tame',    text:'Zähme ein Tier als Begleiter',   reward:{ xp:25 } },
+  { id:'shelter', text:'Baue eine Blockhütte',           reward:{ xp:30, wood:20 } },
+  { id:'night',   text:'Überstehe eine Nacht',           reward:{ xp:40 } },
+  { id:'level',   text:'Erreiche Level 5',               reward:{ xp:0, gold:5 } }
+];
+let questIndex = 0, nightsSurvived = 0, questTimer = 0;
+
+function questDone(q){
+  if(q.id === 'wood') return player.wood >= 10;
+  if(q.id === 'fire') return buildings.some(b => b.type === 'campfire');
+  if(q.id === 'tame') return !!companion;
+  if(q.id === 'shelter') return buildings.some(b => b.type === 'shelter');
+  if(q.id === 'night') return nightsSurvived >= 1;
+  if(q.id === 'level') return player.level >= 5;
+  return false;
+}
+
+function questProgress(q){
+  if(!q) return '';
+  if(q.id === 'wood') return ` (${Math.min(player.wood, 10)}/10)`;
+  if(q.id === 'level') return ` (Lv. ${player.level}/5)`;
+  return '';
+}
+
+function applyQuestReward(r){
+  if(!r) return;
+  if(r.wood) player.wood += r.wood;
+  if(r.stone) player.stone += r.stone;
+  if(r.gold) player.gold += r.gold;
+  if(r.xp) addXp(r.xp);
+  updateHUD();
+}
+
+function updateQuests(dt){
+  const n = nightFactor();
+  if(prevNight > 0.6 && n < 0.2){
+    nightsSurvived++;
+    showToast('🌅 Die Nacht ist überstanden!');
+  }
+  prevNight = n;
+
+  questTimer -= dt;
+  if(questTimer > 0) return;
+  questTimer = 0.4;
+  const q = QUEST_CHAIN[questIndex];
+  if(q && questDone(q)){
+    applyQuestReward(q.reward);
+    sfxLevelUp();
+    showToast('✅ Ziel erreicht: ' + q.text);
+    questIndex++;
+    saveGame(true);
+  }
+}
+
+/* ============================================================
+   SPEICHERN & LADEN
+   ============================================================ */
+const SAVE_KEY = 'postapokemon_save_v1';
+let autosaveTimer = 20;
+
+function buildSave(){
+  return {
+    v: 1,
+    ts: Date.now(),
+    seedVal: seedVal,
+    worldTime: worldTime,
+    tiles: tiles,
+    objects: objects,
+    buildings: buildings,
+    groundDecor: groundDecor,
+    player: Object.assign({}, player),
+    companionId: companion ? companion.id : null,
+    questIndex: questIndex,
+    nightsSurvived: nightsSurvived,
+    creatures: creatures.map(c => ({
+      id: c.id, species: c.species, x: c.x, y: c.y,
+      hp: c.hp, maxHp: c.maxHp, tamed: !!c.tamed, level: c.level || 1
+    }))
+  };
+}
+
+function saveGame(silent){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify(buildSave()));
+    if(!silent) showToast('💾 Gespeichert');
+    return true;
+  }catch(e){
+    if(!silent) showToast('Speichern nicht möglich');
+    return false;
+  }
+}
+
+function hasSave(){
+  try{ return !!localStorage.getItem(SAVE_KEY); }catch(e){ return false; }
+}
+
+function clearSave(){
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+}
+
+function loadGame(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    const s = JSON.parse(raw);
+    if(!s || s.v !== 1 || !s.tiles || !s.player) return false;
+
+    seedVal = typeof s.seedVal === 'number' ? s.seedVal : seedVal;
+    tiles = s.tiles;
+    objects = s.objects || [];
+    buildings = s.buildings || [];
+    groundDecor = s.groundDecor || [];
+    Object.assign(player, s.player);
+    worldTime = typeof s.worldTime === 'number' ? s.worldTime : 0.27;
+    questIndex = s.questIndex | 0;
+    nightsSurvived = s.nightsSurvived | 0;
+
+    creatures = (s.creatures || []).map(c => {
+      const spec = ANIMAL_SPECIES[c.species] || ANIMAL_SPECIES.rabbit;
+      return {
+        id: c.id || Math.random().toString(36).slice(2),
+        species: c.species, name: spec.name,
+        x: c.x, y: c.y, hp: c.hp, maxHp: c.maxHp || spec.hp,
+        level: c.level || 1, xp: 0, xpNext: 20,
+        state: 'wander', wanderTarget: null, wanderTimer: 0,
+        atkCd: 0, tamed: !!c.tamed,
+        speed: spec.speed, aggro: spec.aggro, canSwim: !!spec.canSwim,
+        hitFlash: 0, animT: Math.random() * 5,
+        dir: Math.random() < 0.5 ? 'E' : 'W'
+      };
+    });
+    companion = s.companionId ? creatures.find(c => c.id === s.companionId && c.tamed) : null;
+    if(!companion) companion = creatures.find(c => c.tamed) || null;
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+
+/* ============================================================
+   MINI-KARTE
+   ============================================================ */
+const miniCanvas = document.getElementById('minimap');
+const miniCtx = miniCanvas.getContext('2d');
+const MINI_SCALE = 2.24;
+const MINI_OFFSET_Y = 22;
+const MINI_COLORS = {
+  water:'#2b5f8f', hill:'#6b6152', path:'#9a8355', woodpath:'#7a5f3c', grass:'#3f7a3a'
+};
+let miniTimer = 0;
+
+function miniProject(gx, gy){
+  // Gleiche isometrische Projektion wie das Spielfeld: x = gx - gy, y = (gx + gy) / 2
+  const s = MINI_SCALE;
+  return { x: (gx - gy) * s + miniCanvas.width / 2, y: (gx + gy) * s * 0.5 + MINI_OFFSET_Y };
+}
+
+function drawMinimap(){
+  if(!tiles.length) return;
+  const W = miniCanvas.width, H = miniCanvas.height;
+  miniCtx.setTransform(1, 0, 0, 1, 0, 0);
+  miniCtx.clearRect(0, 0, W, H);
+  miniCtx.fillStyle = 'rgba(6, 10, 18, 0.92)';
+  miniCtx.fillRect(0, 0, W, H);
+
+  // Gelände: gefüllte Rauten in derselben Ausrichtung wie das Spielfeld
+  miniCtx.save();
+  miniCtx.setTransform(MINI_SCALE, MINI_SCALE * 0.5, -MINI_SCALE, MINI_SCALE * 0.5,
+                       W / 2, MINI_OFFSET_Y);
+  for(let gy = 0; gy < WORLD_SIZE; gy++){
+    for(let gx = 0; gx < WORLD_SIZE; gx++){
+      miniCtx.fillStyle = MINI_COLORS[tiles[gy][gx].type] || '#3f7a3a';
+      miniCtx.fillRect(gx, gy, 1.03, 1.03);
+    }
+  }
+  miniCtx.restore();
+
+  miniCtx.fillStyle = '#ffb84d';
+  for(const b of buildings){
+    const p = miniProject(b.gx, b.gy);
+    miniCtx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+  }
+  if(companion){
+    const p = miniProject(companion.x, companion.y);
+    miniCtx.fillStyle = '#7bed9f';
+    miniCtx.fillRect(p.x - 1, p.y - 1, 2.6, 2.6);
+  }
+  const pp = miniProject(player.x, player.y);
+  miniCtx.beginPath();
+  miniCtx.arc(pp.x, pp.y, 3, 0, Math.PI * 2);
+  miniCtx.fillStyle = '#e74c3c';
+  miniCtx.fill();
+  miniCtx.strokeStyle = '#ffffff';
+  miniCtx.lineWidth = 1.2;
+  miniCtx.stroke();
+
+  // Norden ist oben wie auf dem Spielfeld
+  miniCtx.fillStyle = 'rgba(255,255,255,0.9)';
+  miniCtx.font = 'bold 10px sans-serif';
+  miniCtx.textAlign = 'center';
+  miniCtx.fillText('N', W / 2, 12);
+}
+
+/* ============================================================
+   SPIELSTAND-WIEDERHERSTELLUNG
+   ============================================================ */
+function nearCampfire(){
+  return buildings.some(b => b.type === 'campfire' &&
+    Math.hypot(b.gx + 0.5 - player.x, b.gy + 0.5 - player.y) < 3.2);
+}
+
+function nearestShelter(){
+  let best = null, bd = Infinity;
+  for(const b of buildings){
+    if(b.type !== 'shelter') continue;
+    const d = Math.hypot(b.gx + 0.5 - player.x, b.gy + 0.5 - player.y);
+    if(d < bd){ bd = d; best = b; }
+  }
+  return best;
+}
+
+function resetProgress(){
+  clearSave();
+  genWorld();
+  spawnAllAnimals();
+  player.x = WORLD_SIZE / 2; player.y = WORLD_SIZE / 2;
+  player.hp = player.maxHp; player.level = 1; player.xp = 0; player.xpNext = 20;
+  player.atk = 12; player.maxHp = 100;
+  player.wood = 0; player.stone = 0; player.iron = 0; player.crystal = 0; player.gold = 0;
+  companion = null;
+  questIndex = 0; nightsSurvived = 0; prevNight = 0;
+  worldTime = 0.27;
+  const sp = findSpawnTile(WORLD_SIZE / 2, WORLD_SIZE / 2);
+  player.x = sp.x; player.y = sp.y;
+  updateHUD();
+}
+
+function startButtonText(){
+  const btn = document.getElementById('startBtn');
+  if(!btn) return;
+  btn.textContent = hasSave() ? 'Weiterspielen ▶' : 'Abenteuer starten 🌲';
+}
+
+
+/* ============================================================
+   ATMOSPHÄRE: WOLKENSCHATTEN, BLÄTTER, VÖGEL, VIGNETTE
+   ============================================================ */
+function drawCloudShadows(){
+  const t = Date.now() / 1000;
+  for(let i = 0; i < 3; i++){
+    const x = ((t * 16 + i * 640) % (cssW + 700)) - 350;
+    const y = cssH * (0.22 + 0.26 * i) + Math.sin(t * 0.12 + i * 2) * 26;
+    const r = 190 + i * 70;
+    const g = ctx.createRadialGradient(x, y, r * 0.15, x, y, r);
+    g.addColorStop(0, 'rgba(12, 24, 38, 0.14)');
+    g.addColorStop(1, 'rgba(12, 24, 38, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+const leafParticles = [];
+function updateLeaves(dt){
+  while(leafParticles.length < 16){
+    leafParticles.push({
+      x: Math.random() * cssW, y: Math.random() * cssH,
+      vx: 10 + Math.random() * 16, vy: 14 + Math.random() * 22,
+      rot: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 2.4,
+      tone: Math.random() < 0.5 ? 'rgba(200,227,90,0.8)' : 'rgba(143,206,75,0.8)'
+    });
+  }
+  for(const l of leafParticles){
+    l.x += l.vx * dt; l.y += l.vy * dt; l.rot += l.spin * dt;
+    if(l.y > cssH + 12 || l.x > cssW + 12){
+      l.y = -12; l.x = Math.random() * cssW;
+    }
+  }
+}
+function drawLeaves(){
+  for(const l of leafParticles){
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
+    ctx.fillStyle = l.tone;
+    ctx.fillRect(-2.5, -1.2, 5, 2.4);
+    ctx.restore();
+  }
+}
+
+const birdFlock = [];
+let birdTimer = 6;
+function updateBirds(dt){
+  birdTimer -= dt;
+  if(birdTimer <= 0){
+    birdTimer = 14 + Math.random() * 20;
+    const baseY = cssH * (0.12 + Math.random() * 0.2);
+    for(let i = 0; i < 3 + Math.floor(Math.random() * 4); i++){
+      birdFlock.push({ x: -40 - i * 26, y: baseY + (Math.random() - 0.5) * 40, v: 55 + Math.random() * 25, ph: Math.random() * 6 });
+    }
+  }
+  for(let i = birdFlock.length - 1; i >= 0; i--){
+    const b = birdFlock[i];
+    b.x += b.v * dt;
+    if(b.x > cssW + 60) birdFlock.splice(i, 1);
+  }
+}
+function drawBirds(){
+  const t = Date.now() / 160;
+  ctx.strokeStyle = 'rgba(25, 35, 50, 0.55)'; ctx.lineWidth = 1.6;
+  for(const b of birdFlock){
+    const f = Math.sin(t + b.ph) * 4;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 6, b.y + f);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(b.x + 6, b.y + f);
+    ctx.stroke();
+  }
+}
+
+function drawVignette(){
+  const g = ctx.createRadialGradient(cssW / 2, cssH / 2, Math.min(cssW, cssH) * 0.32,
+                                     cssW / 2, cssH / 2, Math.max(cssW, cssH) * 0.78);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.38)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, cssW, cssH);
+}
+
+/* ============================================================
+   UPDATE-LOOP
+   ============================================================ */
+let gameStarted = false;
+
+function update(dt){
+  if(!gameStarted) return;
+  let dsx = 0, dsy = 0;
+  if(joyActive && (Math.abs(joyVecX) > 0.05 || Math.abs(joyVecY) > 0.05)){
+    dsx = joyVecX; dsy = joyVecY;
+  } else {
+    if(keys['w'] || keys['arrowup']) dsy -= 1;
+    if(keys['s'] || keys['arrowdown']) dsy += 1;
+    if(keys['a'] || keys['arrowleft']) dsx -= 1;
+    if(keys['d'] || keys['arrowright']) dsx += 1;
+  }
+
+  const mag = Math.hypot(dsx, dsy);
+  player.walking = mag > 0.05;
+
+  if(player.walking){
+    dsx /= mag; dsy /= mag;
+
+    const angle = Math.atan2(dsy, dsx);
+    const deg = (angle * 180 / Math.PI + 360) % 360;
+
+    if(deg >= 337.5 || deg < 22.5) player.dir = 'E';
+    else if(deg >= 22.5 && deg < 67.5) player.dir = 'SE';
+    else if(deg >= 67.5 && deg < 112.5) player.dir = 'S';
+    else if(deg >= 112.5 && deg < 157.5) player.dir = 'SW';
+    else if(deg >= 157.5 && deg < 202.5) player.dir = 'W';
+    else if(deg >= 202.5 && deg < 247.5) player.dir = 'NW';
+    else if(deg >= 247.5 && deg < 292.5) player.dir = 'N';
+    else if(deg >= 292.5 && deg < 337.5) player.dir = 'NE';
+
+    let dgx = (dsx / HW + dsy / HH) * 0.5;
+    let dgy = (dsy / HH - dsx / HW) * 0.5;
+    const gmag = Math.hypot(dgx, dgy) || 1;
+    dgx /= gmag; dgy /= gmag;
+
+    const nx = player.x + dgx * player.speed * dt;
+    const ny = player.y + dgy * player.speed * dt;
+    if(walkable(Math.round(nx), Math.round(player.y))) player.x = clamp(nx, 0.5, WORLD_SIZE - 1.5);
+    if(walkable(Math.round(player.x), Math.round(ny))) player.y = clamp(ny, 0.5, WORLD_SIZE - 1.5);
+
+    player.animT += dt;
+  }
+
+  if(player.attackCd > 0) player.attackCd -= dt;
+  if(attackAnimT > 0) attackAnimT -= dt;
+  if(interactAnimT > 0) interactAnimT -= dt;
+  if(player.hp < player.maxHp){
+    const regen = nearCampfire() ? 3.0 : 0.5;
+    player.hp = Math.min(player.maxHp, player.hp + dt * regen);
+  }
+
+  updateCreatures(dt);
+  updateDayNight(dt);
+  updateQuests(dt);
+
+  autosaveTimer -= dt;
+  if(autosaveTimer <= 0){ autosaveTimer = 20; saveGame(true); }
+
+  miniTimer -= dt;
+  if(miniTimer <= 0){ miniTimer = 0.75; drawMinimap(); }
+}
+
+let lastT = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  update(dt);
+  updateLeaves(dt);
+  updateBirds(dt);
+  render();
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+
+function init(){
+  if(!loadGame()){
+    genWorld();
+    spawnAllAnimals();
+  }
+  placePlayerAtSpawn(WORLD_SIZE / 2, WORLD_SIZE / 2);
+  startButtonText();
+  updateHUD();
+  drawMinimap();
+  requestAnimationFrame(loop);
+}
+init();
+
+})();
+</script>
+</body>
+</html>
