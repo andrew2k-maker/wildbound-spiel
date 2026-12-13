@@ -218,8 +218,8 @@ body.low-health:after{content:"";position:fixed;inset:0;pointer-events:none;z-in
 .actionBtn small{font-size:9px;font-weight:800;letter-spacing:.03em}
 .interactAction{width:68px;height:68px;left:3%;top:2px;background:var(--turquoise);border:3px solid white}
 .attackAction{width:64px;height:64px;right:3%;top:5px;background:rgba(10,25,32,.94);border:3px solid white}
-.buildAction{width:52px;height:52px;left:-1%;top:112px;background:rgba(10,25,32,.94);border:3px solid white}
-.companionAction{width:52px;height:52px;right:-1%;top:112px;background:rgba(10,25,32,.94);border:3px solid white}
+.buildAction{width:52px;height:52px;left:-1%;top:76px;background:rgba(10,25,32,.94);border:3px solid white}
+.companionAction{width:52px;height:52px;right:-1%;top:76px;background:rgba(10,25,32,.94);border:3px solid white}
 .actionBtn:active{filter:brightness(1.25);transform:scale(.96)}
 #buildMenu,#settingsBox{border-radius:var(--radius)}
 #buildMenu{position:fixed;left:0;right:0;bottom:0;transform:none;width:100%;padding:20px 16px calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;border-radius:20px 20px 0 0;z-index:45}
@@ -245,6 +245,7 @@ body.low-health:after{content:"";position:fixed;inset:0;pointer-events:none;z-in
 @media (pointer:fine) and (min-width:700px){#joystickLayer,#actionButtons{display:none!important}#hud{max-width:100%;padding:18px}.hudTopBar{grid-template-columns:minmax(220px,300px) 1fr auto;grid-template-rows:auto;align-items:start}#charBadge{grid-column:1;grid-row:1}#resBar{grid-column:2;grid-row:1;justify-content:center} .topRight{grid-column:3;grid-row:1}#minimap{width:clamp(120px,13vw,180px);right:18px;top:100px}#questPanel{max-width:260px}}
 @media (orientation:landscape) and (max-height:560px){#hud{padding:7px}.hudTopBar{grid-template-columns:220px 1fr auto}.statBars{min-width:0}#charBadge{padding:6px 9px}#minimap{top:88px;width:88px}#joystickLayer{bottom:calc(8px + env(safe-area-inset-bottom))}#actionButtons{bottom:calc(8px + env(safe-area-inset-bottom));height:180px;width:310px}.interactAction{width:60px;height:60px}.attackAction{width:58px;height:58px}.buildAction,.companionAction{width:48px;height:48px;top:104px}}
 @media (prefers-reduced-motion:reduce){#charBadge.lowHp #hpBar{animation:none}}
+.barLabel.energyLabel,.energyTrack{display:none!important}
 
 </style>
 </head>
@@ -288,7 +289,7 @@ body.low-health:after{content:"";position:fixed;inset:0;pointer-events:none;z-in
     🐾 <span id="compName">Begleiter</span> Lv. <span id="compLvl">1</span>
     <div id="compHpBar"><div id="compHpFill"></div></div>
   </div>
-  <canvas id="minimap" width="264" height="168" style="width:132px;height:84px"></canvas>
+  <canvas id="minimap" width="264" height="264" aria-label="Minikarte öffnen"></canvas>
 </div>
 
 <div id="placeHint" class="hidden">📍 Blick-Richtung = Bauplatz &nbsp;·&nbsp; 👆 zum Platzieren &nbsp;·&nbsp; 🔨 zum Abbrechen</div>
@@ -2097,6 +2098,8 @@ function drawMinimap(){
   }
 
   miniCtx.fillStyle = '#ffb84d';
+  const questTarget=objects.find(o=>o.type==='tree'&&o.hp>0);
+  if(questTarget){const qp=miniProject(questTarget.gx,questTarget.gy);miniCtx.fillStyle='#f4c542';miniCtx.beginPath();miniCtx.arc(qp.x,qp.y,3.2,0,Math.PI*2);miniCtx.fill();}
   for(const b of buildings){
     const p = miniProject(b.gx, b.gy);
     miniCtx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
@@ -2107,13 +2110,11 @@ function drawMinimap(){
     miniCtx.fillRect(p.x - 1, p.y - 1, 2.6, 2.6);
   }
   const pp = miniProject(player.x, player.y);
-  miniCtx.beginPath();
-  miniCtx.arc(pp.x, pp.y, 3, 0, Math.PI * 2);
-  miniCtx.fillStyle = '#e74c3c';
-  miniCtx.fill();
-  miniCtx.strokeStyle = '#ffffff';
-  miniCtx.lineWidth = 1.2;
-  miniCtx.stroke();
+  const face=DIR_OFFSET[player.dir]||{gx:1,gy:1};
+  const angle=Math.atan2(face.gy-face.gx,face.gx+face.gy);
+  miniCtx.save(); miniCtx.translate(pp.x,pp.y); miniCtx.rotate(angle);
+  miniCtx.beginPath(); miniCtx.moveTo(0,-8); miniCtx.lineTo(5,6); miniCtx.lineTo(0,3); miniCtx.lineTo(-5,6); miniCtx.closePath();
+  miniCtx.fillStyle='#fff'; miniCtx.fill(); miniCtx.strokeStyle='#123'; miniCtx.lineWidth=1.5; miniCtx.stroke(); miniCtx.restore();
 
   // Norden ist oben wie auf dem Spielfeld
   miniCtx.fillStyle = 'rgba(255,255,255,0.9)';
