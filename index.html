@@ -294,6 +294,8 @@ function tileHeight(type){
 function findSpawnTile(preferX, preferY){
   const cx = (typeof preferX === 'number') ? preferX : WORLD_SIZE / 2;
   const cy = (typeof preferY === 'number') ? preferY : WORLD_SIZE / 2;
+  // Wichtig: ganzzahlige Kachelkoordinaten, weil Spieler- und Zeichenlogik
+  // die Kachel mit Math.round(player.x/y) bestimmt (kein Halb-Kachel-Versatz).
   let best = null, bestD = Infinity;
   for(let gy = 1; gy < WORLD_SIZE - 1; gy++){
     for(let gx = 1; gx < WORLD_SIZE - 1; gx++){
@@ -302,27 +304,32 @@ function findSpawnTile(preferX, preferY){
       if(objects.some(o => o.gx === gx && o.gy === gy && o.hp > 0)) continue;
       if(buildings.some(b => b.gx === gx && b.gy === gy)) continue;
       const d = Math.hypot(gx - cx, gy - cy);
-      if(d < bestD){ bestD = d; best = { x: gx + 0.5, y: gy + 0.5 }; }
+      if(d < bestD){ bestD = d; best = { x: gx, y: gy }; }
     }
   }
   if(!best){
     for(let gy = 1; gy < WORLD_SIZE - 1; gy++){
       for(let gx = 1; gx < WORLD_SIZE - 1; gx++){
         if(tiles[gy][gx].type === 'water') continue;
-        return { x: gx + 0.5, y: gy + 0.5 };
+        return { x: gx, y: gy };
       }
     }
   }
-  return best || { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 };
+  return best || { x: Math.floor(WORLD_SIZE / 2), y: Math.floor(WORLD_SIZE / 2) };
 }
 
 function placePlayerAtSpawn(nearX, nearY){
   const gx = Math.round(player.x), gy = Math.round(player.y);
   if(gx >= 0 && gy >= 0 && gx < WORLD_SIZE && gy < WORLD_SIZE && walkable(gx, gy)){
-    return; // steht schon auf begehbarem Land
+    player.x = gx; player.y = gy;   // exakt auf die Kachelmitte legen
+    return;
   }
   const s = findSpawnTile(typeof nearX === 'number' ? nearX : player.x, typeof nearY === 'number' ? nearY : player.y);
   player.x = s.x; player.y = s.y;
+  if(!walkable(Math.round(player.x), Math.round(player.y))){
+    player.x = Math.floor(WORLD_SIZE / 2);
+    player.y = Math.floor(WORLD_SIZE / 2);
+  }
 }
 
 function walkable(gx, gy, canSwim = false){
