@@ -1166,217 +1166,89 @@ function drawHpBar(sx, sy, pct, width){
 }
 
 function drawDetailedCreature(c){
-  const gx = Math.floor(c.x), gy = Math.floor(c.y);
-  const { sx, sy } = gridToScreenGround(c.x, c.y);
-  const h = tileHeight(tiles[gy][gx].type);
-  const groundY = sy - h;
-
-  const isSwimming = tiles[gy][gx].type === 'water' && c.canSwim;
-
-  // 1. Schatten (nur an Land)
-  if(!isSwimming){
-    ctx.fillStyle = 'rgba(10,20,30,0.4)';
-    ctx.beginPath(); ctx.ellipse(sx, groundY + 2, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+  const gx=Math.max(0,Math.min(tiles[0].length-1,Math.floor(c.x))),gy=Math.max(0,Math.min(tiles.length-1,Math.floor(c.y)));
+  const {sx,sy}=gridToScreenGround(c.x,c.y),groundY=sy-tileHeight(tiles[gy][gx].type);
+  const swimming=tiles[gy][gx].type==='water'&&c.canSwim;
+  const k=c.species,flash=c.hitFlash>0,phase=(c.animT||0)*11;
+  const gait=Math.sin(phase),bob=(k==='rabbit'||k==='frog')?Math.abs(gait)*3:(c.moving?Math.abs(gait)*1.1:0);
+  const py=groundY-bob,dir=c.dir||'E',flip=['W','NW','SW'].includes(dir)?-1:1;
+  const palette={
+    wolf:['#8999a6','#536777'],shepherd:['#c99a58','#684a36'],fox:['#e78338','#fff0d6'],boar:['#795244','#4b302b'],
+    bear_brown:['#936044','#573b31'],bear_black:['#4b4d50','#25282c'],stag:['#b77a48','#70452e'],rabbit:['#d8b27e','#f5e6d0'],
+    cat:['#92969b','#555b64'],squirrel:['#c87938','#8a4528'],cow:['#f3eee1','#41464b'],sheep:['#f3eee1','#8d9297'],
+    piglet:['#efa9a4','#c77c7c'],horse:['#986344','#51382f'],duck:['#e7d17c','#568b65'],frog:['#6fb95d','#3d854b'],
+    croc:['#588b57','#315d3b'],eagle:['#916d50','#493d35'],owl:['#b58a62','#654b3a'],panda:['#eee9df','#30353a']
+  };
+  const colors=palette[k]||['#9aa38c','#53634c'],coat=flash?'#fff':colors[0],mark=flash?'#fff':colors[1];
+  if(!swimming){ctx.fillStyle='rgba(12,25,30,.28)';ctx.beginPath();ctx.ellipse(sx+2,groundY+2,k==='bear_brown'||k==='bear_black'?18:14,5,0,0,Math.PI*2);ctx.fill();}
+  ctx.save();ctx.translate(sx,0);ctx.scale(flip,1);ctx.translate(-sx,0);
+  const ellipse=(x,y,rx,ry,color,rot=0)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(sx+x,py+y,rx,ry,rot,0,Math.PI*2);ctx.fill();};
+  const line=(x1,y1,x2,y2,color,width=2)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(sx+x1,py+y1);ctx.lineTo(sx+x2,py+y2);ctx.stroke();};
+  const path=(pts,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(sx+pts[0][0],py+pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(sx+pts[i][0],py+pts[i][1]);ctx.closePath();ctx.fill();};
+  // Schwanz liegt hinter dem Körper und bewegt sich leicht.
+  const tailWag=Math.sin(phase*.65)*2;
+  if(k==='fox'||k==='squirrel'||k==='wolf'||k==='shepherd'||k==='cat'||k==='piglet'||k==='horse'){
+    if(k==='fox'){ellipse(-13,-16,10,5,coat,-.55);ellipse(-21,-20,5,4,'#fff0d6',-.4);}
+    else if(k==='squirrel'){ellipse(-13,-20,7,12,coat,-.5);ellipse(-17,-27,4,5,mark);}
+    else if(k==='wolf'||k==='shepherd'){ellipse(-14,-17,8,3,coat,-.4);ellipse(-20,-19,4,2,mark);}
+    else if(k==='cat'){line(-9,-16,-16,-23+tailWag,coat,3);line(-16,-23+tailWag,-20,-20+tailWag,coat,3);}
+    else if(k==='piglet'){ctx.strokeStyle=coat;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(sx-13,py-15,4,0,Math.PI*1.7);ctx.stroke();}
+    else if(k==='horse'){line(-12,-19,-19,-12+tailWag,'#49362d',4);}
   }
-
-  ctx.save();
-  const flip = c.dir === 'W' ? -1 : 1;
-  ctx.translate(sx, 0); ctx.scale(flip, 1); ctx.translate(-sx, 0);
-
-  const flash = c.hitFlash > 0;
-  const walkPhase = Math.sin(c.animT * 12);
-  const legL = walkPhase * 4;
-  const legR = -walkPhase * 4;
-
-  const k = c.species;
-
-  if(k === 'wolf' || k === 'shepherd'){
-    // Hunde & Wölfe
-    const coat = flash ? '#fff' : (k === 'shepherd' ? '#d39e55' : '#8395a7');
-    const saddle = flash ? '#fff' : (k === 'shepherd' ? '#2c3e50' : '#576574');
-    ctx.fillStyle = coat;
-    ctx.fillRect(sx - 12, groundY - 16, 24, 12); // Rumpf
-    ctx.fillStyle = saddle; ctx.fillRect(sx - 8, groundY - 17, 14, 5); // Rückenmuster
-    ctx.fillStyle = coat; ctx.fillRect(sx + 8, groundY - 22, 9, 10); // Kopf & Schnauze
-    ctx.fillRect(sx + 10, groundY - 26, 4, 5); // Ohren
-    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 14, groundY - 17, 3, 3); // Schnauze weiß
-    // Beine
-    ctx.fillStyle = coat;
-    ctx.fillRect(sx - 10, groundY - 5 + legL, 4, 6 - legL);
-    ctx.fillRect(sx + 6, groundY - 5 + legR, 4, 6 - legR);
-    // Schwanz
-    ctx.fillRect(sx - 16, groundY - 18, 5, 4);
-
-  } else if(k === 'fox'){
-    // Fuchs (Orange mit weißer Schwanzspitze)
-    ctx.fillStyle = flash ? '#fff' : '#e67e22';
-    ctx.fillRect(sx - 10, groundY - 13, 20, 9);
-    ctx.fillRect(sx + 7, groundY - 18, 7, 7);
-    ctx.fillRect(sx + 8, groundY - 22, 3, 4);
-    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 10, groundY - 14, 4, 3); // Brust/Schnauze
-    // Buschiger Schwanz mit weißer Spitze
-    ctx.fillStyle = flash ? '#fff' : '#e67e22'; ctx.fillRect(sx - 15, groundY - 16, 6, 6);
-    ctx.fillStyle = '#fff'; ctx.fillRect(sx - 18, groundY - 15, 4, 4);
-    // Beine
-    ctx.fillStyle = '#2c3e50';
-    ctx.fillRect(sx - 8, groundY - 5 + legL, 3, 5); ctx.fillRect(sx + 5, groundY - 5 + legR, 3, 5);
-
-  } else if(k === 'boar'){
-    // Wildschwein (Stämmig mit Hauern)
-    ctx.fillStyle = flash ? '#fff' : '#4e342e';
-    ctx.fillRect(sx - 14, groundY - 18, 28, 14);
-    ctx.fillRect(sx + 9, groundY - 16, 8, 10);
-    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 14, groundY - 10, 3, 4); // Hauer
-    ctx.fillStyle = '#3e2723';
-    ctx.fillRect(sx - 10, groundY - 5 + legL, 5, 6); ctx.fillRect(sx + 6, groundY - 5 + legR, 5, 6);
-
-  } else if(k === 'bear_brown' || k === 'bear_black'){
-    // Braun- / Schwarzbär (Groß & massiv)
-    const bCol = flash ? '#fff' : (k === 'bear_brown' ? '#5d4037' : '#212121');
-    ctx.fillStyle = bCol;
-    ctx.fillRect(sx - 18, groundY - 24, 36, 20); // Großer Rumpf
-    ctx.fillRect(sx + 12, groundY - 22, 12, 13); // Kopf
-    ctx.fillRect(sx + 14, groundY - 26, 4, 5); // Runde Ohren
-    ctx.fillStyle = flash ? '#fff' : '#8d6e63'; ctx.fillRect(sx + 20, groundY - 16, 5, 5); // Schnauze
-    ctx.fillStyle = bCol;
-    ctx.fillRect(sx - 14, groundY - 5 + legL, 7, 7); ctx.fillRect(sx + 8, groundY - 5 + legR, 7, 7);
-
-  } else if(k === 'stag'){
-    // Hirsch mit Geweih
-    ctx.fillStyle = flash ? '#fff' : '#a0522d';
-    ctx.fillRect(sx - 14, groundY - 22, 28, 14);
-    ctx.fillRect(sx + 10, groundY - 32, 6, 16); // Langer Hals
-    ctx.fillRect(sx + 12, groundY - 34, 8, 8); // Kopf
-    // Geweih
-    ctx.fillStyle = '#d7ccc8';
-    ctx.fillRect(sx + 12, groundY - 42, 2, 9);
-    ctx.fillRect(sx + 14, groundY - 40, 5, 2);
-    ctx.fillRect(sx + 10, groundY - 38, 4, 2);
-    // Schlanke Beine
-    ctx.fillStyle = '#8d6e63';
-    ctx.fillRect(sx - 11, groundY - 9 + legL, 3, 10); ctx.fillRect(sx + 8, groundY - 9 + legR, 3, 10);
-
-  } else if(k === 'rabbit'){
-    // Hase (Hoppelnd)
-    const hopY = Math.abs(walkPhase) * 4;
-    ctx.fillStyle = flash ? '#fff' : '#d7a15c';
-    ctx.fillRect(sx - 6, groundY - 10 - hopY, 12, 8);
-    ctx.fillRect(sx + 3, groundY - 14 - hopY, 6, 6);
-    // Lange Ohren
-    ctx.fillStyle = '#f8c291'; ctx.fillRect(sx + 3, groundY - 21 - hopY, 2, 8);
-    ctx.fillStyle = '#fff'; ctx.fillRect(sx - 8, groundY - 8 - hopY, 3, 3); // Puschelschwanz
-
-  } else if(k === 'cat' || k === 'squirrel'){
-    // Katze / Eichhörnchen
-    const col = flash ? '#fff' : (k === 'squirrel' ? '#d35400' : '#7f8c8d');
-    ctx.fillStyle = col;
-    ctx.fillRect(sx - 8, groundY - 11, 16, 8);
-    ctx.fillRect(sx + 5, groundY - 15, 6, 6);
-    // Schwanz
-    if(k === 'squirrel'){
-      ctx.fillRect(sx - 14, groundY - 19, 7, 12); // Riesen-Buschschwanz
-    } else {
-      ctx.fillRect(sx - 12, groundY - 14, 4, 7); // Katzenschwanz
-    }
-
-  } else if(k === 'cow'){
-    // Milchkuh (Schwarz-Weiß gefleckt)
-    ctx.fillStyle = flash ? '#fff' : '#f5f6fa';
-    ctx.fillRect(sx - 16, groundY - 22, 32, 16);
-    ctx.fillStyle = '#2f3542'; // Flecken
-    ctx.fillRect(sx - 10, groundY - 22, 8, 9); ctx.fillRect(sx + 4, groundY - 18, 7, 8);
-    ctx.fillStyle = '#f5f6fa'; ctx.fillRect(sx + 12, groundY - 24, 9, 11);
-    ctx.fillStyle = '#ffb8b8'; ctx.fillRect(sx + 18, groundY - 18, 5, 5); // Maul
-    ctx.fillStyle = '#747d8c'; ctx.fillRect(sx + 13, groundY - 27, 3, 4); // Hörner
-    ctx.fillStyle = '#2f3542';
-    ctx.fillRect(sx - 12, groundY - 7 + legL, 4, 8); ctx.fillRect(sx + 8, groundY - 7 + legR, 4, 8);
-
-  } else if(k === 'sheep'){
-    // Schaf (Wollig & Weiß)
-    ctx.fillStyle = flash ? '#fff' : '#f1f2f6';
-    circle(sx, groundY - 14, 11); circle(sx - 6, groundY - 12, 8); circle(sx + 5, groundY - 12, 8);
-    ctx.fillStyle = '#2f3542'; ctx.fillRect(sx + 8, groundY - 17, 7, 7); // Dunkler Kopf
-    ctx.fillRect(sx - 6, groundY - 4 + legL, 3, 5); ctx.fillRect(sx + 4, groundY - 4 + legR, 3, 5);
-
-  } else if(k === 'piglet'){
-    // Ferkel (Rosa mit Ringelschwanz)
-    ctx.fillStyle = flash ? '#fff' : '#ffb8b8';
-    ctx.fillRect(sx - 10, groundY - 13, 20, 10);
-    ctx.fillRect(sx + 7, groundY - 15, 7, 7);
-    ctx.fillStyle = '#ff85a2'; ctx.fillRect(sx + 12, groundY - 12, 4, 4); // Rüssel
-    ctx.fillStyle = '#ffb8b8';
-    ctx.fillRect(sx - 7, groundY - 4 + legL, 3, 5); ctx.fillRect(sx + 5, groundY - 4 + legR, 3, 5);
-
-  } else if(k === 'horse'){
-    // Pferd
-    ctx.fillStyle = flash ? '#fff' : '#8b4513';
-    ctx.fillRect(sx - 16, groundY - 24, 32, 16);
-    ctx.fillRect(sx + 11, groundY - 34, 7, 18); // Hals
-    ctx.fillRect(sx + 14, groundY - 36, 9, 8); // Kopf
-    ctx.fillStyle = '#2c1e11'; ctx.fillRect(sx + 9, groundY - 36, 4, 14); // Mähne
-    ctx.fillStyle = '#8b4513';
-    ctx.fillRect(sx - 12, groundY - 9 + legL, 4, 10); ctx.fillRect(sx + 9, groundY - 9 + legR, 4, 10);
-
-  } else if(k === 'duck'){
-    // Ente (Schwimmend oder Watschelnd)
-    ctx.fillStyle = flash ? '#fff' : '#57606f';
-    ctx.fillRect(sx - 7, groundY - 9, 14, 7);
-    ctx.fillStyle = '#2ed573'; ctx.fillRect(sx + 4, groundY - 14, 5, 6); // Grüner Kopf
-    ctx.fillStyle = '#ffa502'; ctx.fillRect(sx + 8, groundY - 11, 4, 3); // Gelber Schnabel
-    if(!isSwimming){
-      ctx.fillStyle = '#ffa502'; ctx.fillRect(sx - 3, groundY - 3 + legL, 3, 4); ctx.fillRect(sx + 2, groundY - 3 + legR, 3, 4);
-    }
-
-  } else if(k === 'frog'){
-    // Frosch (Grün mit Sprunganimation)
-    const frogHop = Math.abs(walkPhase) * 3;
-    ctx.fillStyle = flash ? '#fff' : '#2ed573';
-    ctx.fillRect(sx - 5, groundY - 7 - frogHop, 10, 6);
-    circle(sx + 3, groundY - 8 - frogHop, 3);
-    circle(sx - 3, groundY - 8 - frogHop, 3);
-
-  } else if(k === 'croc'){
-    // Krokodil (Flach & Schuppig)
-    ctx.fillStyle = flash ? '#fff' : '#2d572c';
-    ctx.fillRect(sx - 18, groundY - 10, 36, 8);
-    ctx.fillRect(sx + 14, groundY - 9, 12, 5); // Langer Kiefer
-    ctx.fillStyle = '#1b3b1b'; ctx.fillRect(sx - 14, groundY - 12, 24, 3); // Rückenschuppen
-    ctx.fillStyle = '#fff'; ctx.fillRect(sx + 20, groundY - 6, 3, 2); // Zähne
-
-  } else if(k === 'eagle' || k === 'owl'){
-    // Adler / Eule (Flügel schlagend)
-    const wingY = Math.sin(c.animT * 15) * 5;
-    ctx.fillStyle = flash ? '#fff' : (k === 'eagle' ? '#5d4037' : '#795548');
-    ctx.fillRect(sx - 7, groundY - 18, 14, 11);
-    ctx.fillStyle = k === 'eagle' ? '#f5f6fa' : '#d7ccc8'; ctx.fillRect(sx + 3, groundY - 22, 6, 6); // Kopf
-    ctx.fillStyle = '#ffa502'; ctx.fillRect(sx + 8, groundY - 20, 4, 3); // Schnabel
-    // Flügel
-    ctx.fillStyle = flash ? '#fff' : '#3e2723';
-    ctx.beginPath();
-    ctx.moveTo(sx - 4, groundY - 16); ctx.lineTo(sx - 15, groundY - 24 + wingY); ctx.lineTo(sx - 6, groundY - 11);
-    ctx.closePath(); ctx.fill();
-
-  } else if(k === 'panda'){
-    // Großer Panda (Selten & knuffig)
-    ctx.fillStyle = flash ? '#fff' : '#f5f6fa';
-    ctx.fillRect(sx - 14, groundY - 20, 28, 16); // Weißer Bauch
-    ctx.fillStyle = '#2f3542';
-    ctx.fillRect(sx - 15, groundY - 21, 10, 18); ctx.fillRect(sx + 5, groundY - 21, 8, 18); // Schwarze Schultern/Beine
-    ctx.fillStyle = '#f5f6fa'; ctx.fillRect(sx + 9, groundY - 22, 10, 11); // Kopf
-    ctx.fillStyle = '#2f3542';
-    ctx.fillRect(sx + 14, groundY - 19, 3, 3); // Schwarzes Auge
-    ctx.fillRect(sx + 10, groundY - 25, 4, 4); // Schwarze Ohren
+  // Vier Beine, gegenläufiger Laufzyklus.
+  const legColor=(k==='cow'||k==='sheep')?'#5c5148':(k==='duck'?'#d18a36':mark);
+  const legCount=(k==='eagle'||k==='owl'||k==='duck'||k==='frog')?2:4;
+  if(legCount===4){
+    const legXs=[-10,-5,5,10];
+    legXs.forEach((x,i)=>{const swing=Math.sin(phase+(i%2?Math.PI:0))*(c.moving?3.5:0);line(x, -8, x+swing,-1,legColor,k==='bear_brown'||k==='bear_black'?4:2.7);ellipse(x+swing,-1,2.4,1.8,legColor);});
+  }else if(k==='duck'){line(-3,-7,-4,-1,'#d18a36',2);line(3,-7,4,-1,'#d18a36',2);}
+  // Flügel werden hinter dem Körper gezeichnet.
+  if(k==='eagle'||k==='owl'){
+    const wing=Math.sin(phase*1.4)*5;
+    path([[-4,-19],[-20,-25+wing],[-13,-13],[-4,-11]],mark);
+    path([[4,-19],[19,-24-wing],[13,-12],[4,-11]],coat);
+    for(let n=0;n<3;n++)line(-8-n*2,-18,-15-n*2,-15+wing*.35,colors[1],1);
   }
-
+  // Rumpf: runde, leicht schattierte Silhouetten.
+  const large=k==='bear_brown'||k==='bear_black'||k==='cow'||k==='horse'||k==='panda';
+  ellipse(-1,large?-17:-14,large?17:13,large?11:8,coat);
+  if(k==='cow'){ellipse(-8,-20,5,4,mark);ellipse(5,-12,4,3,mark);}
+  if(k==='panda'){ellipse(-10,-16,6,9,mark);ellipse(8,-16,6,9,mark);}
+  if(k==='boar'){ellipse(8,-12,8,6,mark);}
+  if(k==='stag'){ellipse(-5,-20,4,3,'#e5c28a');}
+  if(k==='sheep'){for(let n=0;n<7;n++){const a=n*Math.PI*2/7;ellipse(Math.cos(a)*9,-16+Math.sin(a)*5,5,5,coat);}}
+  if(k==='croc'){ellipse(-1,-12,20,5,coat);for(let n=0;n<5;n++)path([[-12+n*5,-17],[-10+n*5,-22],[-7+n*5,-17]],mark);}
+  if(k==='frog'){ellipse(0,-10,8,6,coat);ellipse(-4,-17,3.5,4,coat);ellipse(4,-17,3.5,4,coat);}
+  if(k==='duck'){ellipse(0,-11,9,6,coat);ellipse(6,-18,5,5,'#8eaa58');path([[10,-18],[17,-16],[10,-14]],'#e6a13a');}
+  // Kopf, Ohren, Hörner und artspezifische Gesichtsmerkmale.
+  const headX=(k==='rabbit'||k==='frog')?5:10,headY=(k==='stag'||k==='horse')?-28:-23;
+  if(k==='rabbit'){
+    ellipse(4,-29,3,11,coat,-.18);ellipse(10,-30,3,10,coat,.2);
+    ellipse(5,-29,1,7,'#e9a6a0',-.18);ellipse(10,-30,1,6,'#e9a6a0',.2);
+  }
+  if(k==='stag'){
+    line(10,-31,10,-41,'#8b6545',2);line(10,-39,5,-45,'#d8c6a2',2);line(10,-39,15,-45,'#d8c6a2',2);
+    line(5,-45,3,-49,'#d8c6a2',1.7);line(15,-45,17,-49,'#d8c6a2',1.7);
+  }
+  if(k==='cow'){ellipse(7,-27,3,5,coat,-.7);ellipse(15,-27,3,5,coat,.7);line(8,-31,5,-35,'#d7c6a7',2);line(15,-31,18,-35,'#d7c6a7',2);}
+  if(k==='boar'){path([[10,-24],[13,-29],[15,-23]],coat);path([[17,-22],[20,-26],[21,-21]],coat);}
+  if(k==='wolf'||k==='shepherd'||k==='fox'){path([[5,-26],[7,-34],[12,-27]],coat);path([[13,-26],[17,-32],[18,-24]],coat);}
+  if(k==='cat'||k==='squirrel'){path([[5,-25],[7,-32],[12,-26]],coat);path([[13,-25],[17,-31],[19,-23]],coat);}
+  if(k==='bear_brown'||k==='bear_black'||k==='panda'){ellipse(6,-29,3.2,3.2,mark);ellipse(16,-29,3.2,3.2,mark);}
+  ellipse(headX,headY,k==='bear_brown'||k==='bear_black'?8:6.5,6.5,coat);
+  if(k==='horse'){line(7,-30,3,-38,mark,3);line(10,-31,10,-38,mark,2);}
+  if(k==='eagle'||k==='owl'){path([[12,-23],[20,-20],[12,-18]],'#e5a13c');}
+  else if(k!=='duck'&&k!=='frog'){ellipse(headX+5,headY+2,3.4,2.3,k==='fox'?'#fff0d6':mark);}
+  if(k==='wolf'||k==='fox'||k==='rabbit'||k==='cat'||k==='squirrel'){ellipse(headX+1,headY-1,1.3,1.3,'#fff4cf');}
+  else{ellipse(headX+2,headY-1,1.1,1.1,'#f8f0d9');}
+  if(k==='bear_brown'||k==='bear_black'||k==='panda'){ellipse(headX,headY,2,2,mark);}
+  // Kleine Kontur für die gesamte Figur und sichtbare Trefferreaktion.
+  ctx.strokeStyle='rgba(39,48,42,.48)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(sx-1,py-16,large?18:14,large?12:9,0,0,Math.PI*2);ctx.stroke();
   ctx.restore();
-
-  // Statusbalken & Zähm-Stern
-  drawHpBar(sx, groundY - 32, c.hp / c.maxHp, 28);
-  if(c.tamed){
-    ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd700'; ctx.fillText('★', sx, groundY - 36);
-  }
+  if(flash){ctx.save();ctx.globalAlpha=.22;ctx.fillStyle='#ff4d5a';ctx.beginPath();ctx.arc(sx,py-18,23,0,Math.PI*2);ctx.fill();ctx.restore();}
+  drawHpBar(sx,groundY-(k==='stag'?53:38),c.hp/c.maxHp,30);
+  if(c.tamed){ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffe28a';ctx.fillText('♥',sx,groundY-43);}
 }
-
 /* ============================================================
    TILES, DEKOR & GEBÄUDE RENDERER
    ============================================================ */
