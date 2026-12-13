@@ -1757,6 +1757,9 @@ const MINI_COLORS = {
   water:'#2b5f8f', hill:'#6b6152', path:'#9a8355', woodpath:'#7a5f3c', grass:'#3f7a3a'
 };
 let miniTimer = 0;
+let minimapTerrainCache = null;
+let minimapTerrainTiles = null;
+let minimapTerrainWidth = 0, minimapTerrainHeight = 0;
 
 function miniProject(gx, gy){
   // Gleiche isometrische Projektion wie das Spielfeld: x = gx - gy, y = (gx + gy) / 2
@@ -1772,17 +1775,28 @@ function drawMinimap(){
   miniCtx.fillStyle = 'rgba(6, 10, 18, 0.92)';
   miniCtx.fillRect(0, 0, W, H);
 
-  // Gelände: gefüllte Rauten in derselben Ausrichtung wie das Spielfeld
-  miniCtx.save();
-  miniCtx.setTransform(MINI_SCALE, MINI_SCALE * 0.5, -MINI_SCALE, MINI_SCALE * 0.5,
-                       W / 2, MINI_OFFSET_Y);
-  for(let gy = 0; gy < WORLD_SIZE; gy++){
-    for(let gx = 0; gx < WORLD_SIZE; gx++){
-      miniCtx.fillStyle = MINI_COLORS[tiles[gy][gx].type] || '#3f7a3a';
-      miniCtx.fillRect(gx, gy, 1.03, 1.03);
+  // Das statische Gelände nur bei einer neuen Welt zeichnen, nicht bei jedem Karten-Update.
+  if(!minimapTerrainCache || minimapTerrainTiles !== tiles ||
+     minimapTerrainWidth !== W || minimapTerrainHeight !== H){
+    minimapTerrainCache = document.createElement('canvas');
+    minimapTerrainCache.width = W;
+    minimapTerrainCache.height = H;
+    const terrainCtx = minimapTerrainCache.getContext('2d');
+    terrainCtx.save();
+    terrainCtx.setTransform(MINI_SCALE, MINI_SCALE * 0.5, -MINI_SCALE, MINI_SCALE * 0.5,
+                            W / 2, MINI_OFFSET_Y);
+    for(let gy = 0; gy < WORLD_SIZE; gy++){
+      for(let gx = 0; gx < WORLD_SIZE; gx++){
+        terrainCtx.fillStyle = MINI_COLORS[tiles[gy][gx].type] || '#3f7a3a';
+        terrainCtx.fillRect(gx, gy, 1.03, 1.03);
+      }
     }
+    terrainCtx.restore();
+    minimapTerrainTiles = tiles;
+    minimapTerrainWidth = W;
+    minimapTerrainHeight = H;
   }
-  miniCtx.restore();
+  miniCtx.drawImage(minimapTerrainCache, 0, 0);
 
   miniCtx.fillStyle = '#ffb84d';
   for(const b of buildings){
