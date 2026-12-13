@@ -175,6 +175,77 @@ button { touch-action:manipulation; }
   #toast {bottom:244px;max-width:90vw;white-space:normal;text-align:center}
 }
 
+
+/* ===== UI-Layout-Revision: portrait first ===== */
+:root{--panel:rgba(12,28,37,.88);--panel-border:rgba(255,255,255,.22);--radius:14px;--gap:8px;--turquoise:#12b9ae;--danger:#ed4b55;--energy:#f2bb36;--xp:#a879f5}
+html,body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+#hud{padding:10px;gap:7px;pointer-events:none}
+.hudTopBar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:7px;align-items:start}
+#charBadge{grid-column:1;grid-row:1;background:var(--panel);border:1px solid var(--panel-border);border-radius:var(--radius);padding:9px 11px;gap:0;box-shadow:none;backdrop-filter:blur(8px)}
+#avatarBox{display:none}
+.statBars{min-width:0;width:100%;gap:5px}
+.nameRow{font-size:15px;letter-spacing:0;text-shadow:none}
+.barLabel{display:flex;justify-content:space-between;color:#fff;font-size:10px;line-height:1.1}
+.barLabel b{font-variant-numeric:tabular-nums}
+.barTrack{height:12px;background:rgba(0,0,0,.42);border:0;border-radius:99px}
+.hpTrack{height:12px}
+#hpBar{background:var(--danger);border-radius:99px;transition:width .18s}
+.energyTrack{height:7px}
+#enBar{background:var(--energy);border-radius:99px}
+.xpTrack{height:3px;background:rgba(255,255,255,.14);border-radius:9px;overflow:hidden;margin-top:1px}
+#xpBar{height:100%;width:0;background:var(--xp)}
+#charBadge.lowHp #hpBar{animation:hpPulse .8s infinite alternate}
+@keyframes hpPulse{to{filter:brightness(1.45);box-shadow:0 0 9px var(--danger)}}
+body.low-health:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:18;box-shadow:inset 0 0 48px rgba(235,50,60,.55)}
+.topRight{grid-column:2;grid-row:1;display:flex;align-items:center;gap:6px;pointer-events:auto}
+.timePill,.gearBtn{height:42px;border:1px solid var(--panel-border);background:var(--panel);color:white;border-radius:99px;display:grid;place-items:center}
+.timePill{padding:0 12px;font-size:12px;white-space:nowrap}
+.gearBtn{width:42px;font-size:19px}
+#resBar{grid-column:1/3;grid-row:2;display:flex;justify-content:flex-start;gap:5px;flex-wrap:wrap;max-width:100%;pointer-events:auto}
+.resItem{padding:5px 8px;font-size:11px;border:1px solid var(--panel-border);border-radius:10px;background:var(--panel);box-shadow:none}
+#questPanel{pointer-events:auto;padding:7px 10px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--panel-border);font-size:11px;max-width: min(58vw,240px)}
+#questPanel .qTitle{display:none}
+#companionInfo{pointer-events:auto;padding:6px 9px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--panel-border);font-size:11px}
+#minimap{pointer-events:auto;top:104px;right:10px;width:clamp(82px,22vw,112px);height:auto;aspect-ratio:1;border:3px solid white;border-radius:50%;background:#286b7c;object-fit:cover;overflow:hidden;cursor:pointer;box-shadow:0 5px 18px rgba(0,0,0,.3)}
+#placeHint{top:calc(50% + 66px);font-size:11px;max-width:90vw;text-align:center}
+#joystickLayer{left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:22;opacity:.85;pointer-events:none}
+#joyBase{width:clamp(118px,34vw,148px);height:clamp(118px,34vw,148px);border:3px solid rgba(255,255,255,.95);background:rgba(9,24,31,.72);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#joyKnob{width:56px;height:56px;top:50%;left:50%;margin:-28px 0 0 -28px;background:linear-gradient(145deg,#fff,#b9c9cc);border:3px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+#joystickLayer:after{content:"▲";position:absolute;left:50%;top:5px;transform:translateX(-50%);color:white;text-shadow:0 1px 3px #000;pointer-events:none}
+#actionButtons{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));width:min(94vw,360px);height:clamp(205px,55vw,235px);transform:translateX(-50%);display:block;padding:0;pointer-events:none;z-index:24}
+.actionBtn{position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;border-radius:50%;color:#fff;pointer-events:auto;padding:3px;touch-action:none}
+.actionBtn span{font-size:23px;line-height:1}
+.actionBtn small{font-size:9px;font-weight:800;letter-spacing:.03em}
+.interactAction{width:68px;height:68px;left:3%;top:2px;background:var(--turquoise);border:3px solid white}
+.attackAction{width:64px;height:64px;right:3%;top:5px;background:rgba(10,25,32,.94);border:3px solid white}
+.buildAction{width:52px;height:52px;left:-1%;top:112px;background:rgba(10,25,32,.94);border:3px solid white}
+.companionAction{width:52px;height:52px;right:-1%;top:112px;background:rgba(10,25,32,.94);border:3px solid white}
+.actionBtn:active{filter:brightness(1.25);transform:scale(.96)}
+#buildMenu,#settingsBox{border-radius:var(--radius)}
+#buildMenu{position:fixed;left:0;right:0;bottom:0;transform:none;width:100%;padding:20px 16px calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;border-radius:20px 20px 0 0;z-index:45}
+.buildOption{min-width:112px;min-height:96px;width:auto;flex:1;max-width:160px;border-radius:var(--radius);font-size:28px}
+.buildOption span{font-size:14px}.buildOption small{font-size:12px;color:#fff}
+#buildClose{width:44px;height:44px;border-radius:12px;font-size:18px}
+#settingsModal{align-items:flex-end;z-index:46}
+#settingsBox{width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom));gap:12px}
+#settingsBox button{min-height:48px;font-size:14px}
+#settingsBox #respawnBtn{border:1px solid var(--danger);background:rgba(150,30,45,.28);margin-top:12px}
+#settingsBox #settingsClose{background:rgba(255,255,255,.12)}
+#toast{top:calc(12px + env(safe-area-inset-top));bottom:auto;left:50%;max-width:80vw;white-space:normal;text-align:center;z-index:60;padding:8px 12px;font-size:12px}
+#startOverlay{background:linear-gradient(180deg,rgba(5,15,20,.56),rgba(5,15,20,.88));backdrop-filter:none}
+#startBox{max-height:90dvh;overflow:auto}
+#startBox .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px}
+#startBox .legend div{margin:0;font-size:11px}
+#startBtn{min-height:54px;width:min(100%,300px);background:var(--turquoise);font-size:16px}
+#mapOverlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:48;display:grid;place-items:center;padding:18px}
+.mapSheet{position:relative;width:min(90vw,560px);background:var(--panel);border:1px solid var(--panel-border);border-radius:var(--radius);padding:18px}
+.mapSheet h2{margin-bottom:10px}.mapSheet canvas{width:100%;aspect-ratio:1;background:#183c42;border-radius:50%}
+#mapClose{position:absolute;right:12px;top:10px;width:44px;height:44px;border:0;border-radius:50%;background:#243d45;color:#fff;font-size:20px}
+.hidden{display:none!important}
+@media (pointer:fine) and (min-width:700px){#joystickLayer,#actionButtons{display:none!important}#hud{max-width:100%;padding:18px}.hudTopBar{grid-template-columns:minmax(220px,300px) 1fr auto;grid-template-rows:auto;align-items:start}#charBadge{grid-column:1;grid-row:1}#resBar{grid-column:2;grid-row:1;justify-content:center} .topRight{grid-column:3;grid-row:1}#minimap{width:clamp(120px,13vw,180px);right:18px;top:100px}#questPanel{max-width:260px}}
+@media (orientation:landscape) and (max-height:560px){#hud{padding:7px}.hudTopBar{grid-template-columns:220px 1fr auto}.statBars{min-width:0}#charBadge{padding:6px 9px}#minimap{top:88px;width:88px}#joystickLayer{bottom:calc(8px + env(safe-area-inset-bottom))}#actionButtons{bottom:calc(8px + env(safe-area-inset-bottom));height:180px;width:310px}.interactAction{width:60px;height:60px}.attackAction{width:58px;height:58px}.buildAction,.companionAction{width:48px;height:48px;top:104px}}
+@media (prefers-reduced-motion:reduce){#charBadge.lowHp #hpBar{animation:none}}
+
 </style>
 </head>
 <body>
@@ -187,18 +258,24 @@ button { touch-action:manipulation; }
       <div id="avatarBox">🧢</div>
       <div class="statBars">
         <div class="nameRow"><span>Ash</span><span>Lv. <b id="lvlText">1</b></span></div>
-        <div class="barTrack"><div id="hpBar"></div></div>
-        <div class="barTrack"><div id="enBar"></div></div>
+        <div class="barLabel"><span>HP</span><b id="hpValue">100/100</b></div>
+        <div class="barTrack hpTrack"><div id="hpBar"></div></div>
+        <div class="barLabel energyLabel"><span>Energie</span><b id="energyValue">—</b></div>
+        <div class="barTrack energyTrack"><div id="enBar"></div></div>
+        <div class="xpTrack"><div id="xpBar"></div></div>
       </div>
     </div>
     
+    <div class="topRight">
+      <div class="timePill" id="clock">☀️ 06:30</div>
+      <button id="btnSettings" class="gearBtn" aria-label="Einstellungen">⚙</button>
+    </div>
     <div id="resBar">
       <div class="resItem">🪵 <span id="resWood">0</span></div>
       <div class="resItem">🪨 <span id="resStone">0</span></div>
-      <div class="resItem">⛏️ <span id="resIron">0</span></div>
-      <div class="resItem">💎 <span id="resCrystal">0</span></div>
-      <div class="resItem">🪙 <span id="resGold">0</span></div>
-      <div class="resItem" id="clock">☀️ 06:30</div>
+      <div class="resItem ironRes">⛏️ <span id="resIron">0</span></div>
+      <div class="resItem crystalRes">💎 <span id="resCrystal">0</span></div>
+      <div class="resItem goldRes">🪙 <span id="resGold">0</span></div>
     </div>
   </div>
 
@@ -219,10 +296,10 @@ button { touch-action:manipulation; }
 <div id="joystickLayer"><div id="joyBase"><div id="joyKnob"></div></div></div>
 
 <div id="actionButtons">
-  <button id="btnInteract" class="actionBtn" title="Interaktion / Abbau / Zähmen">✋</button>
-  <button id="btnAttack" class="actionBtn" title="Angriff">⚔️</button>
-  <button id="btnBuild" class="actionBtn" title="Bauen">🔨</button>
-  <button id="btnSettings" class="actionBtn" title="Einstellungen">⚙️</button>
+  <button id="btnInteract" class="actionBtn interactAction" title="Interagieren"><span>✋</span><small>SAMMELN</small></button>
+  <button id="btnAttack" class="actionBtn attackAction" title="Angriff"><span>⚔</span><small>ANGRIFF</small></button>
+  <button id="btnBuild" class="actionBtn buildAction" title="Bauen"><span>⌂</span><small>BAUEN</small></button>
+  <button id="btnCompanion" class="actionBtn companionAction hidden" title="Begleiter"><span>🐾</span><small>TIER</small></button>
 </div>
 
 <div id="buildMenu" class="hidden">
@@ -231,6 +308,7 @@ button { touch-action:manipulation; }
   <button id="buildClose">✖</button>
 </div>
 
+<div id="mapOverlay" class="hidden"><div class="mapSheet"><button id="mapClose" aria-label="Karte schließen">✕</button><h2>Weltkarte</h2><canvas id="bigMap" width="600" height="600"></canvas></div></div>
 <div id="settingsModal" class="hidden">
   <div id="settingsBox">
     <h2>⚙️ Einstellungen</h2>
@@ -1598,7 +1676,8 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
 let joyActive = false, joyPointerId = null, joyStartX = 0, joyStartY = 0, joyVecX = 0, joyVecY = 0;
-const JOY_MAX = 42;
+const JOY_MAX = 56;
+const touchMode = matchMedia('(pointer: coarse)').matches;
 const joystickLayer = document.getElementById('joystickLayer');
 const joyKnob = document.getElementById('joyKnob');
 
@@ -1607,7 +1686,7 @@ function isUIElement(target){
 }
 
 window.addEventListener('pointerdown', e => {
-  if(isUIElement(e.target)) return;
+  if(!touchMode || !gameStarted || isUIElement(e.target) || joyActive) return;
   joyActive = true; joyPointerId = e.pointerId;
   joyStartX = e.clientX; joyStartY = e.clientY;
   joystickLayer.classList.add('active');
@@ -1637,6 +1716,9 @@ bindTap(document.getElementById('btnInteract'), doInteract);
 bindTap(document.getElementById('btnAttack'), doAttack);
 bindTap(document.getElementById('btnBuild'), () => { if(placementMode) cancelPlacement(); else toggleBuildMenu(); });
 bindTap(document.getElementById('btnSettings'), toggleSettings);
+bindTap(document.getElementById('btnCompanion'), () => { if(companion) showToast(companion.name+' folgt dir 🐾'); });
+bindTap(document.getElementById('minimap'), () => { document.getElementById('mapOverlay').classList.remove('hidden'); drawBigMap(); });
+bindTap(document.getElementById('mapClose'), () => document.getElementById('mapOverlay').classList.add('hidden'));
 
 document.querySelectorAll('.buildOption').forEach(el => {
   bindTap(el, () => selectBuildType(el.dataset.build));
@@ -1658,8 +1740,8 @@ document.addEventListener('visibilitychange', () => { if(document.hidden) saveGa
 window.addEventListener('beforeunload', () => saveGame(true));
 document.getElementById('soundToggle').addEventListener('change', e => { soundOn = e.target.checked; });
 
-function toggleBuildMenu(){ document.getElementById('buildMenu').classList.toggle('hidden'); }
-function toggleSettings(){ document.getElementById('settingsModal').classList.toggle('hidden'); }
+function toggleBuildMenu(){ const m=document.getElementById('buildMenu'); m.classList.toggle('hidden'); if(!m.classList.contains('hidden')) document.getElementById('settingsModal').classList.add('hidden'); }
+function toggleSettings(){ const m=document.getElementById('settingsModal'); m.classList.toggle('hidden'); if(!m.classList.contains('hidden')) document.getElementById('buildMenu').classList.add('hidden'); }
 
 bindTap(document.getElementById('startBtn'), () => {
   document.getElementById('startOverlay').classList.add('hidden');
@@ -1669,11 +1751,12 @@ bindTap(document.getElementById('startBtn'), () => {
 });
 
 let toastTO = null;
-function showToast(msg){
-  const t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTO);
-  toastTO = setTimeout(() => t.classList.remove('show'), 1700);
+const toastQueue=[]; let toastBusy=false;
+function showToast(msg){ toastQueue.push(String(msg)); if(!toastBusy) nextToast(); }
+function nextToast(){
+  if(!toastQueue.length){toastBusy=false;return;}
+  toastBusy=true; const t=document.getElementById('toast'); t.textContent=toastQueue.shift(); t.classList.add('show');
+  clearTimeout(toastTO); toastTO=setTimeout(()=>{t.classList.remove('show');setTimeout(nextToast,220)},1500);
 }
 function showLevelUp(){
   sfxLevelUp();
@@ -1689,13 +1772,24 @@ function flashDamage(){
   setTimeout(() => d.classList.remove('show'), 140);
 }
 function updateHUD(){
-  document.getElementById('hpBar').style.width = Math.max(0, player.hp / player.maxHp * 100) + '%';
+  const hpPct=Math.max(0,player.hp/player.maxHp*100);
+  document.getElementById('hpBar').style.width = hpPct + '%';
+  document.getElementById('hpValue').textContent = Math.ceil(player.hp)+'/'+player.maxHp;
+  document.getElementById('charBadge').classList.toggle('lowHp',hpPct<=25);
+  document.body.classList.toggle('low-health',hpPct<=20);
+  document.getElementById('xpBar').style.width=(player.xp/player.xpNext*100)+'%';
+  document.getElementById('energyValue').textContent='—';
+  document.getElementById('enBar').style.width='0%';
   document.getElementById('lvlText').textContent = player.level;
   document.getElementById('resWood').textContent = player.wood;
   document.getElementById('resStone').textContent = player.stone;
   document.getElementById('resIron').textContent = player.iron;
   document.getElementById('resCrystal').textContent = player.crystal;
   document.getElementById('resGold').textContent = player.gold;
+  document.querySelector('.ironRes').classList.toggle('hidden',player.iron<=0);
+  document.querySelector('.crystalRes').classList.toggle('hidden',player.crystal<=0);
+  document.querySelector('.goldRes').classList.toggle('hidden',player.gold<=0);
+  document.getElementById('btnCompanion').classList.toggle('hidden',!companion);
   const ci = document.getElementById('companionInfo');
   if(companion){
     ci.classList.remove('hidden');
@@ -1984,8 +2078,8 @@ function drawMinimap(){
   const W = miniCanvas.width, H = miniCanvas.height;
   miniCtx.setTransform(1, 0, 0, 1, 0, 0);
   miniCtx.clearRect(0, 0, W, H);
-  miniCtx.fillStyle = 'rgba(6, 10, 18, 0.92)';
-  miniCtx.fillRect(0, 0, W, H);
+  miniCtx.save(); miniCtx.beginPath(); miniCtx.arc(W/2,H/2,Math.min(W,H)/2,0,Math.PI*2); miniCtx.clip();
+  miniCtx.fillStyle = '#286b7c'; miniCtx.fillRect(0,0,W,H);
 
   // Die Minimap zeigt einen dynamischen Ausschnitt um Ash statt einer festen Weltkarte.
   const range = 22;
@@ -2026,6 +2120,17 @@ function drawMinimap(){
   miniCtx.font = 'bold 10px sans-serif';
   miniCtx.textAlign = 'center';
   miniCtx.fillText('N', W / 2, 12);
+  miniCtx.restore();
+}
+function drawBigMap(){
+  const c=document.getElementById('bigMap'),x=c.getContext('2d');
+  x.clearRect(0,0,c.width,c.height);x.fillStyle='#286b7c';x.fillRect(0,0,c.width,c.height);
+  const range=45,scale=6,ox=c.width/2,oy=c.height/2;
+  for(let gy=Math.floor(player.y)-range;gy<=player.y+range;gy+=1)for(let gx=Math.floor(player.x)-range;gx<=player.x+range;gx+=1){
+    const t=tiles[gy]&&tiles[gy][gx];if(!t)continue;
+    x.fillStyle=MINI_COLORS[t.type]||'#3f7a3a';x.fillRect(ox+(gx-player.x)*scale,oy+(gy-player.y)*scale,scale,scale);
+  }
+  x.fillStyle='#fff';x.beginPath();x.arc(ox,oy,7,0,Math.PI*2);x.fill();
 }
 
 /* ============================================================
@@ -2156,7 +2261,7 @@ function drawVignette(){
 let gameStarted = false;
 
 function update(dt){
-  if(!gameStarted) return;
+  if(!gameStarted || !document.getElementById('settingsModal').classList.contains('hidden') || !document.getElementById('buildMenu').classList.contains('hidden') || !document.getElementById('mapOverlay').classList.contains('hidden')) return;
   let dsx = 0, dsy = 0;
   if(joyActive && (Math.abs(joyVecX) > 0.05 || Math.abs(joyVecY) > 0.05)){
     dsx = joyVecX; dsy = joyVecY;
