@@ -290,7 +290,7 @@ const TILE_W = 64, TILE_H = 32;
 const HW = TILE_W / 2, HH = TILE_H / 2;
 const CUBE_H = 24, HILL_H = 48, WATER_H = 8;
 const WORLD_SIZE = 54;
-const VIEW_RADIUS = 10; // Performance: kompakter Sichtbereich mit weniger Zeichenarbeit
+const VIEW_RADIUS = 13; // Größerer Sichtbereich: mehr Welt bleibt am Bildschirmrand sichtbar
 
 const DIR_OFFSET = {
   S:  { gx: 1,  gy: 1 },
@@ -1295,7 +1295,7 @@ function drawIsoCube(sx, sy, baseColor, h){
 /* ============================================================
    HAUPT-RENDERING
    ============================================================ */
-let terrainCacheKey = '', terrainCache = [];
+let terrainCacheKey = '', terrainCache = [], decorCache = [];
 // Wiederverwendbare Tiefensortier-Einträge: keine neuen Closures/Objekte pro Frame.
 const renderEntities = [];
 let renderEntityCount = 0;
@@ -1348,6 +1348,14 @@ function render(){
       }
     }
     terrainCache.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+
+    // Statische Bodendekoration nur beim Wechsel der Spieler-Kachel neu filtern.
+    decorCache.length = 0;
+    for(let i = 0; i < groundDecor.length; i++){
+      const d = groundDecor[i];
+      const dx = d.gx - player.x, dy = d.gy - player.y;
+      if(dx * dx + dy * dy <= r2) decorCache.push(d);
+    }
   }
   for(let i = 0; i < terrainCache.length; i++){
     const t = terrainCache[i];
@@ -1356,10 +1364,9 @@ function render(){
     drawDetailedIsoTile(p.sx, p.sy, type, tileHeight(type), t.gx, t.gy);
   }
 
-  // 2. Boden-Flora
-  for(const d of groundDecor){
-    if((d.gx-player.x)*(d.gx-player.x) + (d.gy-player.y)*(d.gy-player.y) > VIEW_RADIUS*VIEW_RADIUS) continue;
-    drawGroundDecor(d);
+  // 2. Boden-Flora: bereits gefilterte statische Dekoration zeichnen.
+  for(let i = 0; i < decorCache.length; i++){
+    drawGroundDecor(decorCache[i]);
   }
 
   // 3. Tiefensortierte Entitäten: Einträge und Sortierfunktion werden wiederverwendet.
