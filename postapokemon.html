@@ -247,6 +247,56 @@ body.low-health:after{content:"";position:fixed;inset:0;pointer-events:none;z-in
 @media (prefers-reduced-motion:reduce){#charBadge.lowHp #hpBar{animation:none}}
 .barLabel.energyLabel,.energyTrack{display:none!important}
 
+
+/* Follow-up UI refinement */
+#questPanel{min-height:34px;max-width:min(54vw,220px);overflow:hidden;cursor:pointer;transition:max-width .18s,background .18s}
+#questPanel:not(.expanded) .qText{display:none}
+#questPanel:not(.expanded) .qTitle{display:inline;font-size:10px;font-weight:800}
+#questPanel:not(.expanded) .qProg{font-size:11px}
+#questPanel.expanded{max-width:min(78vw,320px);white-space:normal}
+#questPanel.expanded .qTitle{display:block;font-size:10px;margin-bottom:3px}
+#questPanel.expanded .qText{display:inline}
+#questPanel.expanded .qProg{display:inline;margin-left:5px}
+#companionInfo{max-width:min(52vw,210px);min-height:32px;overflow:hidden}
+#compHpBar{border:0!important;border-radius:20px!important;background:rgba(0,0,0,.4)!important;height:5px!important}
+#compHpFill{border-radius:20px!important;background:#68d391!important}
+#placeHint{background:var(--panel);border:1px solid var(--panel-border);border-radius:999px;padding:7px 12px;pointer-events:none;z-index:16}
+.interactAction.in-range{animation:targetPulse 1.15s infinite}
+@keyframes targetPulse{50%{box-shadow:0 0 0 5px rgba(18,185,174,.22),0 0 18px rgba(18,185,174,.55)}}
+#joystickLayer{pointer-events:none}
+#joyBase{background:rgba(8,20,27,.76);border:3px solid rgba(255,255,255,.9);transition:background .12s,box-shadow .12s}
+#joystickLayer.active #joyBase{background:rgba(8,20,27,.92);box-shadow:0 0 0 5px rgba(255,255,255,.12),0 8px 22px rgba(0,0,0,.35)}
+#joyKnob{transition:transform .045s linear!important}
+.actionBtn{min-width:48px;min-height:48px;touch-action:none}
+button:focus-visible,.buildOption:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (max-width:360px) and (orientation:portrait){
+ #charBadge{max-width:calc(100vw - 150px);padding:7px 8px}
+ .nameRow{font-size:13px}
+ .timePill{font-size:10px;padding:0 8px;height:38px}
+ .gearBtn{width:38px;height:38px}
+ #minimap{width:76px;right:7px;top:98px}
+ #resBar{gap:4px}
+ .resItem{padding:4px 6px;font-size:10px}
+ #actionButtons{width:92vw;height:190px}
+ .interactAction{width:62px;height:62px}
+ .attackAction{width:60px;height:60px}
+ .buildAction,.companionAction{width:48px;height:48px;top:100px}
+ #joystickLayer{bottom:calc(12px + env(safe-area-inset-bottom))}
+ #actionButtons{bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media (orientation:landscape) and (max-height:430px){
+ #hud{padding:5px}
+ #charBadge{max-width:210px}
+ #questPanel,#companionInfo{font-size:10px;padding:4px 7px}
+ #minimap{top:72px;width:72px;right:7px}
+ #actionButtons{height:154px;width:270px;bottom:calc(5px + env(safe-area-inset-bottom))}
+ #joystickLayer{bottom:calc(5px + env(safe-area-inset-bottom))}
+ .interactAction{width:54px;height:54px}
+ .attackAction{width:52px;height:52px}
+ .buildAction,.companionAction{top:88px;width:46px;height:46px}
+ #joyBase{width:118px;height:118px}
+}
+
 </style>
 </head>
 <body>
@@ -935,6 +985,37 @@ function onPlayerDeath(){
   player.wood = Math.floor(player.wood * 0.5);
   player.stone = Math.floor(player.stone * 0.5);
   updateHUD();
+}
+
+
+function updateContextUI(){
+  const hint=document.getElementById('placeHint'), btn=document.getElementById('btnInteract');
+  if(placementMode){btn.querySelector('span').textContent='⌂';btn.querySelector('small').textContent='PLATZ';hint.textContent='📍 Bauplatz auswählen · Tippen zum Platzieren';hint.classList.remove('hidden');return;}
+  let best=null,bestD=1.6,kind='';
+  for(const o of objects){
+    if(o.type==='ruin_pillar'&&o.looted)continue;
+    if((o.type==='tree'||o.type==='rock'||o.type==='crystal'||o.type==='crate')&&o.hp<=0)continue;
+    const d=Math.hypot(o.gx+.5-player.x,o.gy+.5-player.y);
+    if(d<bestD){best=o;bestD=d;kind=o.type;}
+  }
+  for(const c of creatures){
+    if(c.hp<=0||c.tamed||(c.aggro&&c.hp>c.maxHp*.4))continue;
+    const d=Math.hypot(c.x-player.x,c.y-player.y);
+    if(d<bestD){best=c;bestD=d;kind='creature';}
+  }
+  let label='SAMMELN',icon='✋',hintText='';
+  if(best){
+    if(kind==='tree'){label='FÄLLEN';hintText='Baum fällen';}
+    else if(kind==='rock'){label='ABBAUEN';hintText='Stein abbauen';}
+    else if(kind==='crystal'){label='SAMMELN';hintText='Kristall ernten';}
+    else if(kind==='crate'){label='ÖFFNEN';hintText='Kiste öffnen';}
+    else if(kind==='ruin_pillar'){label='ÖFFNEN';hintText='Ruine untersuchen';}
+    else if(kind==='creature'){label='ZÄHMEN';hintText=best.name+' zähmen';}
+  }
+  btn.querySelector('span').textContent=icon;btn.querySelector('small').textContent=label;
+  btn.classList.toggle('in-range',!!best);
+  if(best){hint.textContent='✋ '+hintText;hint.classList.remove('hidden');}
+  else hint.classList.add('hidden');
 }
 
 function doInteract(){
@@ -1676,8 +1757,8 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-let joyActive = false, joyPointerId = null, joyStartX = 0, joyStartY = 0, joyVecX = 0, joyVecY = 0;
-const JOY_MAX = 56;
+let joyActive = false, joyPointerId = null, joyStartX = 0, joyStartY = 0, joyVecX = 0, joyVecY = 0, joyMaxRadius = 30;
+const JOY_DEADZONE = 0.12;
 const touchMode = matchMedia('(pointer: coarse)').matches;
 const joystickLayer = document.getElementById('joystickLayer');
 const joyKnob = document.getElementById('joyKnob');
@@ -1690,15 +1771,18 @@ window.addEventListener('pointerdown', e => {
   if(!touchMode || !gameStarted || isUIElement(e.target) || joyActive) return;
   joyActive = true; joyPointerId = e.pointerId;
   joyStartX = e.clientX; joyStartY = e.clientY;
+  const base=document.getElementById('joyBase'), knob=document.getElementById('joyKnob');
+  joyMaxRadius=Math.max(18,base.clientWidth/2-knob.clientWidth/2-5);
   joystickLayer.classList.add('active');
 });
 window.addEventListener('pointermove', e => {
   if(!joyActive || e.pointerId !== joyPointerId) return;
   let dx = e.clientX - joyStartX, dy = e.clientY - joyStartY;
   const dist = Math.hypot(dx, dy);
-  if(dist > JOY_MAX){ dx = dx / dist * JOY_MAX; dy = dy / dist * JOY_MAX; }
+  const max = joyMaxRadius || 30;
+  if(dist > max){ dx = dx / dist * max; dy = dy / dist * max; }
   joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
-  if(dist > 4){ joyVecX = dx / JOY_MAX; joyVecY = dy / JOY_MAX; }
+  if(dist > max * JOY_DEADZONE){ joyVecX = dx / max; joyVecY = dy / max; }
   else { joyVecX = 0; joyVecY = 0; }
 });
 function endJoy(e){
@@ -1719,6 +1803,11 @@ bindTap(document.getElementById('btnBuild'), () => { if(placementMode) cancelPla
 bindTap(document.getElementById('btnSettings'), toggleSettings);
 bindTap(document.getElementById('btnCompanion'), () => { if(companion) showToast(companion.name+' folgt dir 🐾'); });
 bindTap(document.getElementById('minimap'), () => { document.getElementById('mapOverlay').classList.remove('hidden'); drawBigMap(); });
+bindTap(document.getElementById('questPanel'), () => {
+  questExpanded=!questExpanded; document.getElementById('questPanel').classList.toggle('expanded',questExpanded);
+  clearTimeout(questCollapseTO);
+  if(questExpanded) questCollapseTO=setTimeout(()=>{questExpanded=false;document.getElementById('questPanel').classList.remove('expanded')},4500);
+});
 bindTap(document.getElementById('mapClose'), () => document.getElementById('mapOverlay').classList.add('hidden'));
 
 document.querySelectorAll('.buildOption').forEach(el => {
@@ -1753,6 +1842,7 @@ bindTap(document.getElementById('startBtn'), () => {
 
 let toastTO = null;
 const toastQueue=[]; let toastBusy=false;
+let questExpanded=false, questCollapseTO=null, contextUITimer=0;
 function showToast(msg){ toastQueue.push(String(msg)); if(!toastBusy) nextToast(); }
 function nextToast(){
   if(!toastQueue.length){toastBusy=false;return;}
@@ -1807,6 +1897,7 @@ function updateHUD(){
   if(qt) qt.textContent = q ? q.text : 'Alle Ziele erreicht — die Wildnis ist dein 🏆';
   const qp = document.getElementById('questProg');
   if(qp) qp.textContent = questProgress(q);
+  document.getElementById('questPanel').classList.toggle('expanded',questExpanded);
 }
 
 
@@ -2087,7 +2178,9 @@ function drawMinimap(){
   for(let gy = Math.floor(player.y) - range; gy <= Math.floor(player.y) + range; gy++){
     for(let gx = Math.floor(player.x) - range; gx <= Math.floor(player.x) + range; gx++){
       const p = miniProject(gx, gy);
-      miniCtx.fillStyle = MINI_COLORS[tiles[gy][gx].type] || '#3f7a3a';
+      const tileRow=tiles[gy], tile=tileRow&&tileRow[gx];
+      if(!tile) continue;
+      miniCtx.fillStyle = MINI_COLORS[tile.type] || '#3f7a3a';
       miniCtx.beginPath();
       miniCtx.moveTo(p.x, p.y - MINI_SCALE * 0.5);
       miniCtx.lineTo(p.x + MINI_SCALE, p.y);
@@ -2263,6 +2356,8 @@ let gameStarted = false;
 
 function update(dt){
   if(!gameStarted || !document.getElementById('settingsModal').classList.contains('hidden') || !document.getElementById('buildMenu').classList.contains('hidden') || !document.getElementById('mapOverlay').classList.contains('hidden')) return;
+  contextUITimer-=dt;
+  if(contextUITimer<=0){contextUITimer=0.18;updateContextUI();}
   let dsx = 0, dsy = 0;
   if(joyActive && (Math.abs(joyVecX) > 0.05 || Math.abs(joyVecY) > 0.05)){
     dsx = joyVecX; dsy = joyVecY;
